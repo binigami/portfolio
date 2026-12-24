@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 690" fill="none" role="img" aria-label="Original abstract obsidian monolith">
+<defs>
+ <linearGradient id="front" x1="197" y1="104" x2="435" y2="608" gradientUnits="userSpaceOnUse"><stop stop-color="#2B2B32"/><stop offset=".28" stop-color="#141417"/><stop offset=".62" stop-color="#08080b"/><stop offset="1" stop-color="#1C1C20"/></linearGradient>
+ <linearGradient id="edge" x1="450" y1="110" x2="535" y2="565" gradientUnits="userSpaceOnUse"><stop stop-color="#4d4d57"/><stop offset=".31" stop-color="#16161c"/><stop offset="1" stop-color="#070709"/></linearGradient>
+ <linearGradient id="rim" x1="215" y1="71" x2="503" y2="602" gradientUnits="userSpaceOnUse"><stop stop-color="#cdccd5"/><stop offset=".25" stop-color="#595961"/><stop offset=".67" stop-color="#FF4D1C"/><stop offset="1" stop-color="#15151a"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ff4d1c" stop-opacity=".30"/><stop offset="1" stop-color="#ff4d1c" stop-opacity="0"/></radialGradient>
+ <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#16161c"/><stop offset="1" stop-color="#070709" stop-opacity="0"/></linearGradient>
+ <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V8" stroke="#fff" stroke-opacity=".045"/></pattern>
+</defs>
+<ellipse cx="334" cy="350" rx="295" ry="304" fill="url(#glow)" opacity=".42"/>
+<g stroke="#b4b4c4" stroke-opacity=".21" stroke-width="1">
+ <ellipse cx="330" cy="333" rx="280" ry="101" transform="rotate(-25 330 333)"/>
+ <ellipse cx="330" cy="333" rx="304" ry="148" transform="rotate(29 330 333)" stroke-dasharray="3 6"/>
+ <ellipse cx="330" cy="333" rx="166" ry="300" transform="rotate(34 330 333)"/>
+ <path d="M330 25v628M35 333h590" stroke-dasharray="2 7"/>
+ <circle cx="330" cy="333" r="259" stroke-dasharray="1 9"/>
+</g>
+<g opacity=".8" stroke="#777780" stroke-width=".8"><path d="M79 497 330 624 578 497M99 509 330 594 557 509M141 531 330 568 519 531"/><path d="m178 575 152 79 152-79"/></g>
+<!-- Monument: layered, faceted machine geometry; transparent outside silhouette. -->
+<path d="M185 136 339 57 511 137 479 555 323 646 185 551Z" fill="#08080B" stroke="#696970" stroke-opacity=".85"/>
+<path d="M185 136 339 57 511 137 347 216Z" fill="#1c1c23" stroke="#a7a7b0" stroke-opacity=".65"/>
+<path d="M347 216 511 137 479 555 323 646Z" fill="url(#edge)" stroke="#5b5b66"/>
+<path d="M185 136 347 216 323 646 185 551Z" fill="url(#front)" stroke="#74747e"/>
+<path d="M185 136 347 216 323 646 185 551Z" fill="url(#hatch)"/>
+<path d="M217 164 321 218 304 584 216 535Z" fill="#0a0a0d" stroke="#777780" stroke-opacity=".65"/>
+<path d="M237 193 300 226 289 543 236 515Z" fill="#141418" stroke="#36363e"/>
+<path d="M247 208 290 230 279 517 247 498Z" fill="#09090c"/>
+<path d="M339 57 511 137M185 136 347 216M347 216 323 646" stroke="url(#rim)" stroke-width="1.8"/>
+<path d="m363 244 122-60-20 346-123 73z" fill="#0b0b0e" stroke="#30303a"/>
+<path d="m375 267 98-49-2 39-99 51zm-5 64 97-51-3 39-96 53zm-5 65 96-51-3 39-96 54zm-5 65 95-52-3 38-95 54z" fill="#17171d" stroke="#34343c"/>
+<path d="M259 237 280 248 277 347 259 337Z" fill="#ff4d1c" opacity=".9"/>
+<path d="M259 347 277 357 273 480 259 472Z" fill="#27232a"/>
+<path d="m363 244 122-60" stroke="#ff4d1c" stroke-width="1.4"/>
+<path d="m191 548 132 79 149-87" stroke="#ff4d1c" stroke-width="1.5" stroke-opacity=".85"/>
+<g stroke="#c8c8d0" stroke-width="1" stroke-opacity=".6"><path d="M167 165h-15v-15M525 165h15v-15M163 548h-11v15M489 570h15v-15"/></g>
+<circle cx="86" cy="299" r="3" fill="#FF4D1C"/><circle cx="585" cy="282" r="3" fill="#FF4D1C"/><circle cx="330" cy="625" r="4" fill="#ff4d1c"/>
+<rect y="596" width="660" height="94" fill="url(#floor)" opacity=".6"/>
+</svg>

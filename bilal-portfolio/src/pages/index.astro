@@ -1,0 +1,193 @@
+---
+import '@fontsource/anton/latin-400.css';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/global.css';
+import { site } from '../data/site';
+import { projects } from '../data/projects';
+import AmbientCanvas from '../components/AmbientCanvas';
+import CustomCursor from '../components/CustomCursor';
+import LocalTime from '../components/LocalTime';
+import WorkIndex from '../components/WorkIndex';
+import ProductShowcase from '../components/ProductShowcase';
+import BentoStack from '../components/BentoStack';
+import ContactCopy from '../components/ContactCopy';
+import { ArrowDown, ArrowUpRight, GitFork, GraduationCap, Trophy, Terminal, MapPin, FileText } from 'lucide-react';
+const nav=[['WORK','#work'],['PRODUCTS','#products'],['SYSTEMS','#systems'],['ABOUT','#about'],['CONTACT','#contact']] as const;
+const nodes=[
+  {n:'01',title:'LOCAL-FIRST AI',sub:'Multi-LLM Failover',pos:'node-nw'},
+  {n:'02',title:'DESKTOP SYSTEMS',sub:'Rust + Tauri + Win11',pos:'node-ne'},
+  {n:'03',title:'XR HACKATHON 3.0',sub:'1st Place · CV Ensemble',pos:'node-sw'},
+  {n:'04',title:'BSCS @ ITU',sub:'Lahore, Pakistan',pos:'node-se'}
+];
+const principles=['LOCAL-FIRST','ZERO BLOAT','FAULT-TOLERANT','SYSTEMS ARCHITECTURE','REAL HARDWARE VERIFIED'];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#070709" />
+  <meta name="description" content={site.bio} />
+  <meta property="og:title" content="Muhammad Bilal — Systems & AI" />
+  <meta property="og:description" content={site.bio} />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <title>Muhammad Bilal — Systems & AI</title>
+  <script is:inline>
+    try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('mb-intro-seen')) { sessionStorage.setItem('mb-intro-seen','1'); document.documentElement.classList.add('intro-active'); } } catch {}
+  </script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to content</a>
+  <div class="intro-curtain" aria-hidden="true"><div class="intro-half intro-top"></div><div class="intro-half intro-bottom"></div><div class="intro-mark"><span>{site.wordmark.slice(0, -1)}<span class="ember">.</span></span><span class="intro-count mono" id="intro-count">00</span></div></div>
+  <CustomCursor client:load />
+  <header class="navbar" aria-label="Site header">
+    <div class="nav-shell">
+      <a href="#top" class="brand magnetic" data-cursor="HOME" aria-label="Muhammad Bilal home">{site.wordmark.slice(0, -1)}<span class="ember">.</span></a>
+      <nav aria-label="Main navigation" class="nav-desktop">{nav.map(([label,href])=><a class="magnetic nav-link" href={href} data-cursor="OPEN">{label}</a>)}</nav>
+      <LocalTime client:load timezone={site.timezone}/>
+      <details class="mobile-menu"><summary aria-label="Open navigation"><span></span><span></span></summary><nav aria-label="Mobile navigation">{nav.map(([l,h])=><a href={h}>{l}</a>)}</nav></details>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <AmbientCanvas client:load />
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="hero-frame">
+        <div class="hero-top mono"><span><span class="index-dot"></span> INDEPENDENT DEVELOPER / 2026</span><span>LOCAL-FIRST · SYSTEMS · VISION</span></div>
+        <div class="hero-stage">
+          <div class="hero-type">
+            <p class="hero-kicker eyebrow">MUHAMMAD BILAL / BUILDER</p>
+            <h1 id="hero-title"><span>BILAL<span class="hero-period">.</span></span><span class="hero-sub">SYSTEMS &amp; AI</span></h1>
+          </div>
+          <div class="hero-art">
+            <img class="portrait" alt="Muhammad Bilal" width="800" height="800" src={site.portraitPath} fetchpriority="high" data-portrait />
+          </div>
+          <svg class="hero-connectors" viewBox="0 0 1200 570" aria-hidden="true" preserveAspectRatio="none">
+            <path d="M160 190 H324 L474 276 M1040 190 H860 L726 276 M160 449 H350 L481 363 M1040 449 H857 L726 363" fill="none" stroke="currentColor" stroke-dasharray="3 5"/>
+            <g fill="#FF4D1C"><circle cx="474" cy="276" r="2.5"/><circle cx="726" cy="276" r="2.5"/><circle cx="481" cy="363" r="2.5"/><circle cx="726" cy="363" r="2.5"/></g>
+          </svg>
+          <div class="hero-nodes">{nodes.map(n=><div class={'system-node '+n.pos} data-parallax><span class="node-id mono">{n.n} / SIGNAL</span><strong>{n.title}</strong><span class="node-sub">{n.sub}</span></div>)}</div>
+        </div>
+        <div class="hero-bottom"><p>{site.bio}</p><div class="hero-actions">
+          <a href="#work" class="button btn-primary magnetic" data-cursor="VIEW">Explore Work <ArrowDown size={19}/></a>
+          <a href={site.githubUrl} class="button magnetic" target="_blank" rel="noopener noreferrer" data-cursor="OPEN"><GitFork size={18}/> GitHub <ArrowUpRight size={18}/></a>
+        </div></div>
+      </div>
+    </section>
+    <section id="work" class="section work-section wrap">
+      <div class="section-header" data-reveal><div><p class="eyebrow">01 / PROJECT INDEX</p><h2 class="section-heading">SELECTED<br/><span>WORK.</span></h2></div><p class="section-note">Five projects. One recurring question: how can software be useful, resilient and as close to the user as possible?</p></div>
+      <div class="work-caption mono"><span>INDEX / PROJECT</span><span>DISCIPLINE / YEAR</span><span>DETAIL</span></div>
+      <WorkIndex client:load projects={projects}/>
+      <p class="work-note mono">SELECT A PROJECT TO INSPECT ITS ARCHITECTURE. // ALL ILLUSTRATIONS ARE ORIGINAL PLACEHOLDERS.</p>
+    </section>
+    <section id="products" class="section product-section wrap">
+      <ProductShowcase client:visible projects={projects.filter(p=>p.featuredInShowcase)}/>
+    </section>
+    <section id="systems" class="section systems-section wrap">
+      <div class="section-header" data-reveal><div><p class="eyebrow">03 / TOOLKIT</p><h2 class="section-heading">SYSTEMS<br/><span>THINKING.</span></h2></div><p class="section-note">A multidisciplinary stack, selected around the problem rather than the trend. Four clusters, built for practical engineering.</p></div>
+      <BentoStack client:visible />
+    </section>
+    <div class="principle-band" aria-label="Engineering principles">
+      <div class="marquee-track" data-marquee><div class="marquee-group">{principles.map(p=><span>{p}<i></i></span>)}</div><div class="marquee-group" aria-hidden="true">{principles.map(p=><span>{p}<i></i></span>)}</div></div>
+    </div>
+    <section id="about" class="section about-section wrap">
+      <div class="section-header" data-reveal><div><p class="eyebrow">04 / THE OPERATOR</p><h2 class="section-heading">BEHIND<br/><span>THE BUILD.</span></h2></div><p class="section-note">Undergraduate. Product builder. Aspiring systems architect. I care about what works on real machines, not just in a demo.</p></div>
+      <div class="about-grid">
+        <div class="bio-panel" data-reveal><span class="bio-mark">{site.wordmark.slice(0, -1)}<span class="ember">.</span></span><p class="bio-strong">I'm Muhammad Bilal, a Computer Science student at Information Technology University in Lahore.</p><p>I build local-first software that links devices, makes AI more dependable, and turns small daily friction into practical products. I enjoy taking an idea from a rough architecture to a thoughtful interface and a testable system.</p><div class="bio-location mono"><MapPin size={17}/> LAHORE / PAKISTAN</div></div>
+        <div class="timeline" data-reveal>
+          <article><span class="timeline-icon"><Trophy strokeWidth={1.4}/></span><div><span class="eyebrow">2026 / 1ST PLACE</span><h3>XR Hackathon 3.0</h3><p>First-place team; architected a real-time ASL vision engine combining EfficientNetV2-S and MobileNetV2.</p></div></article>
+          <article><span class="timeline-icon"><GraduationCap strokeWidth={1.4}/></span><div><span class="eyebrow">UNDERGRADUATE</span><h3>BSCS @ ITU</h3><p>Computer Science at Information Technology University, Lahore.</p></div></article>
+          <article><span class="timeline-icon"><Terminal strokeWidth={1.4}/></span><div><span class="eyebrow">2026 / PARTICIPATION</span><h3>CodeRush'26</h3><p>Competed in the web track; an opportunity to build and learn under constraints.</p></div></article>
+        </div>
+      </div>
+    </section>
+    <section id="contact" class="contact-section">
+      <div class="wrap contact-inner" data-reveal>
+        <p class="eyebrow"><span class="live-dot"></span> 05 / OPEN TO CONNECTIONS</p>
+        <h2>LET'S BUILD<br/><span>SOMETHING<span class="ember">.</span></span></h2>
+        <div class="contact-row"><div><p>Collaborations, internships and conversations about systems, AI and thoughtful products.</p><a class="email-link" href={'mailto:'+site.email}>{site.email}</a></div><ContactCopy client:load email={site.email}/></div>
+        <div class="contact-links">
+          <a class="button magnetic" href={site.githubUrl} target="_blank" rel="noopener noreferrer" data-cursor="OPEN"><GitFork size={18}/> GitHub <ArrowUpRight size={18}/></a>
+          {site.linkedinUrl?<a class="button magnetic" href={site.linkedinUrl} target="_blank" rel="noopener noreferrer" data-cursor="OPEN">LinkedIn <ArrowUpRight size={18}/></a>:<span class="button slot-label">LinkedIn · coming soon</span>}
+          {site.resumeUrl?<a class="button magnetic" href={site.resumeUrl} data-cursor="OPEN"><FileText size={17}/> Résumé PDF <ArrowUpRight size={18}/></a>:<span class="button slot-label"><FileText size={17}/> Résumé · coming soon</span>}
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer wrap"><span class="brand">{site.wordmark.slice(0, -1)}<span class="ember">.</span></span><span>© {new Date().getFullYear()} Muhammad Bilal · Built with intent.</span><a href="#top" class="mono magnetic" data-cursor="TOP">BACK TO TOP ↑</a></footer>
+  <script>
+    import {gsap} from 'gsap';
+    import {ScrollTrigger} from 'gsap/ScrollTrigger';
+    import Lenis from 'lenis';
+    import 'lenis/dist/lenis.css';
+    gsap.registerPlugin(ScrollTrigger);
+    const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+    const pointerQuery=window.matchMedia('(hover: hover) and (pointer: fine)');
+    let lenis:Lenis|null=null;
+    let tick:((t:number)=>void)|null=null;
+    let removeMotion:(()=>void)|null=null;
+    function setupMotion(){
+      removeMotion?.();removeMotion=null;
+      if(motionQuery.matches)return;
+      lenis=new Lenis({autoRaf:false,anchors:{offset:0},smoothWheel:true,duration:1.05});
+      const instance=lenis;
+      instance.on('scroll',ScrollTrigger.update);
+      tick=(t:number)=>instance.raf(t*1000);
+      gsap.ticker.add(tick);gsap.ticker.lagSmoothing(0);
+      const context=gsap.context(()=>{
+        gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach(el=>{
+          gsap.from(el,{y:22,opacity:.55,duration:.65,ease:'power2.out',scrollTrigger:{trigger:el,start:'top 91%',once:true}});
+        });
+      });
+      removeMotion=()=>{if(tick)gsap.ticker.remove(tick);tick=null;instance.destroy();lenis=null;context.revert()};
+      ScrollTrigger.refresh();
+    }
+    setupMotion();motionQuery.addEventListener('change',setupMotion);
+    const img=document.querySelector<HTMLImageElement>('[data-portrait]');
+    if(img){
+      const fallback=()=>{
+        if(img.classList.contains('hero-fallback'))return;
+        img.classList.remove('portrait');
+        img.classList.add('hero-fallback');
+        img.alt='Abstract architectural monolith';
+        img.src='/images/monolith.svg';
+      };
+      img.addEventListener('error',fallback,{once:true});
+      if(img.complete&&!img.naturalWidth)fallback();
+    }
+    if(document.documentElement.classList.contains('intro-active')){
+      const count=document.querySelector<HTMLElement>('#intro-count');const start=performance.now();
+      const animate=(now:number)=>{const p=Math.min(1,(now-start)/600);if(count)count.textContent=p===1?'100':String(Math.floor(p*100)).padStart(2,'0');if(p<1)requestAnimationFrame(animate)};
+      requestAnimationFrame(animate);
+      window.setTimeout(()=>document.documentElement.classList.remove('intro-active'),850);
+    }
+    const magnet=(e:PointerEvent)=>{if(motionQuery.matches||!pointerQuery.matches||e.pointerType==='touch')return;const el=e.currentTarget as HTMLElement;const b=el.getBoundingClientRect();el.style.setProperty('--mx',Math.max(-8,Math.min(8,(e.clientX-b.left-b.width/2)*.16))+'px');el.style.setProperty('--my',Math.max(-5,Math.min(5,(e.clientY-b.top-b.height/2)*.17))+'px')};
+    const unmagnet=(e:PointerEvent)=>{const el=e.currentTarget as HTMLElement;el.style.setProperty('--mx','0px');el.style.setProperty('--my','0px')};
+    // Never modify server-rendered React attributes before hydration.
+    const magneticBound=new WeakSet<HTMLElement>();
+    const spotBound=new WeakSet<HTMLElement>();
+    const bind=()=>{
+      document.querySelectorAll<HTMLElement>('.magnetic').forEach(el=>{if(magneticBound.has(el)||el.closest('astro-island[ssr]'))return;magneticBound.add(el);el.addEventListener('pointermove',magnet,{passive:true});el.addEventListener('pointerleave',unmagnet)});
+      document.querySelectorAll<HTMLElement>('.spotlight-card').forEach(el=>{if(spotBound.has(el)||el.closest('astro-island[ssr]'))return;spotBound.add(el);el.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||motionQuery.matches)return;const b=el.getBoundingClientRect();el.style.setProperty('--spot-x',((e.clientX-b.left)/b.width*100)+'%');el.style.setProperty('--spot-y',((e.clientY-b.top)/b.height*100)+'%')},{passive:true})});
+    };
+    bind();const mutations=new MutationObserver(bind);mutations.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['ssr']});
+    const hero=document.querySelector<HTMLElement>('.hero-stage');
+    const nodes=[...document.querySelectorAll<HTMLElement>('[data-parallax]')];
+    if(hero){
+      const pan=nodes.map((n,i)=>({x:gsap.quickTo(n,'x',{duration:.55,ease:'power3'}),y:gsap.quickTo(n,'y',{duration:.55,ease:'power3'}),factor:i%2===0?1:-1}));
+      hero.addEventListener('pointermove',e=>{if(motionQuery.matches||!pointerQuery.matches||e.pointerType==='touch')return;const b=hero.getBoundingClientRect();const x=(e.clientX-b.left-b.width/2)/b.width;const y=(e.clientY-b.top-b.height/2)/b.height;pan.forEach(n=>{n.x(x*14*n.factor);n.y(y*9*n.factor)})},{passive:true});
+      hero.addEventListener('pointerleave',()=>pan.forEach(n=>{n.x(0);n.y(0)}));
+    }
+    const marquee=document.querySelector<HTMLElement>('[data-marquee]');
+    if(marquee){let visible=false;const refresh=()=>marquee.classList.toggle('is-running',visible&&!motionQuery.matches&&!document.hidden);const observer=new IntersectionObserver(([e])=>{visible=!!e?.isIntersecting;refresh()});observer.observe(marquee);document.addEventListener('visibilitychange',refresh);motionQuery.addEventListener('change',refresh)}
+    document.querySelectorAll<HTMLAnchorElement>('.mobile-menu a').forEach(a=>a.addEventListener('click',()=>a.closest('details')?.removeAttribute('open')));
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.mobile-menu[open]')?.removeAttribute('open')});
+    window.addEventListener('load',()=>ScrollTrigger.refresh(),{once:true});
+    if(document.fonts)document.fonts.ready.then(()=>ScrollTrigger.refresh());
+  </script>
+</body>
+</html>

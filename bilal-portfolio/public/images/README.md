@@ -1,0 +1,1 @@
+The included portrait.png is a non-generative cutout of the supplied studio photograph, with soft hair-edge matting, subtle editorial grading and a bottom alpha fade. Replace it with a transparent portrait or change portraitPath in src/data/site.ts. monolith.svg loads only if the portrait fails.
