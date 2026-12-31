@@ -454,6 +454,7 @@ export default function ContinuityStageCanvas({
       }
     };
 
+    const isMobileScroll = window.innerWidth < 768;
     const tween = gsap.to(proxy, {
       progress: 1,
       ease: 'none',
@@ -461,7 +462,7 @@ export default function ContinuityStageCanvas({
         trigger: el,
         start: 'top 86%',
         end: 'bottom 34%',
-        scrub: 0.65,
+        scrub: isMobileScroll ? 0.45 : 0.65,
         onUpdate: () => {
           scrollProgressRef.current = proxy.progress;
           syncHud(proxy.progress);
@@ -505,7 +506,7 @@ export default function ContinuityStageCanvas({
       let prefersReduced = reducedQuery.matches;
       let isMobile = window.innerWidth < 768;
 
-      const getDprCap = () => (isMobile ? 1.0 : 1.5);
+      const getDprCap = () => (isMobile ? 1.25 : 1.5);
 
       let renderer: ThreeNS.WebGLRenderer;
       try {
@@ -1150,26 +1151,32 @@ export default function ContinuityStageCanvas({
           ? 0
           : Math.sin(elapsed * 1.65 + 1.4) * 0.038;
 
-        // Wide panoramic workstation framing with BOTH screens clearly facing 3/4 toward camera
+        // Wide panoramic workstation framing (desktop) + clean slightly diagonal pairing (portrait mobile)
+        const isPortraitStage = host.clientWidth < 540 || camera.aspect < 1.05;
+        const lapTargetX = isPortraitStage ? -0.68 : -0.88;
+        const lapTargetY = isPortraitStage ? 0.14 : -0.02;
+        const phoneTargetX = isPortraitStage ? 1.18 : 1.46;
+        const phoneTargetY = isPortraitStage ? -0.14 : 0.04;
+
         laptopGroup.position.set(
-          lerp(-2.35, -0.88, glide),
-          lerp(-0.22, -0.02, glide) + floatA,
+          lerp(-2.35, lapTargetX, glide),
+          lerp(-0.22, lapTargetY, glide) + floatA,
           lerp(-0.55, 0.06, glide)
         );
         laptopGroup.rotation.set(
           lerp(0.18, 0.09, glide),
-          lerp(-0.62, 0.3, glide),
+          lerp(-0.62, isPortraitStage ? 0.24 : 0.3, glide),
           lerp(-0.08, -0.015, glide)
         );
 
         phoneGroup.position.set(
-          lerp(2.6, 1.46, glide),
-          lerp(0.28, 0.04, glide) + floatB,
+          lerp(2.6, phoneTargetX, glide),
+          lerp(0.28, phoneTargetY, glide) + floatB,
           lerp(-0.48, 0.34, glide)
         );
         phoneGroup.rotation.set(
           lerp(-0.14, 0.04, glide),
-          lerp(0.66, -0.32, glide),
+          lerp(0.66, isPortraitStage ? -0.26 : -0.32, glide),
           lerp(0.12, 0.03, glide)
         );
 
@@ -1414,7 +1421,7 @@ export default function ContinuityStageCanvas({
         );
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
-        camera.position.z = w < 440 ? 7.1 : w < 700 ? 6.15 : 5.45;
+        camera.position.z = w < 420 ? 7.6 : w < 560 ? 6.65 : w < 700 ? 6.15 : 5.45;
         camera.updateProjectionMatrix();
         if (isInView) renderFrame(0.016);
       };

@@ -288,10 +288,8 @@ export default function NotchSandboxPreview({
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
-    const maxWidth =
-      typeof window !== 'undefined' && window.innerWidth < 440
-        ? Math.min(spec.width, window.innerWidth - 72)
-        : spec.width;
+    const hostWidth = rootRef.current?.clientWidth || window.innerWidth;
+    const maxWidth = Math.min(spec.width, Math.max(220, hostWidth - 28));
 
     if (reduced) {
       gsap.set(pill, {

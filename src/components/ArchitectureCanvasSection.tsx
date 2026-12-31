@@ -48,24 +48,16 @@ function getActForProgress(p: number): ActPhase {
   return 'dive';
 }
 
-function subscribeCompactViewport(callback: () => void) {
+function subscribeReducedMotion(callback: () => void) {
   if (typeof window === 'undefined') return () => {};
-  const mqWidth = window.matchMedia('(max-width: 767px)');
-  const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  mqWidth.addEventListener('change', callback);
-  mqReduced.addEventListener('change', callback);
-  return () => {
-    mqWidth.removeEventListener('change', callback);
-    mqReduced.removeEventListener('change', callback);
-  };
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
 }
 
-function getCompactSnapshot(): boolean {
+function getReducedMotionSnapshot(): boolean {
   if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia('(max-width: 767px)').matches ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export default function ArchitectureCanvasSection() {
@@ -76,15 +68,15 @@ export default function ArchitectureCanvasSection() {
   const progressRef = useRef(0);
   const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
 
-  // Direct DOM refs for butter-smooth 60fps Act III #020305 cinema crossfade without React re-renders
+  // Direct DOM refs for 60fps Act III #020305 cinema crossfade without React re-renders
   const voidBackdropRef = useRef<HTMLDivElement>(null);
   const hudLayerRef = useRef<HTMLDivElement>(null);
   const diveCaptionRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLSpanElement>(null);
 
-  const isCompactMode = useSyncExternalStore(
-    subscribeCompactViewport,
-    getCompactSnapshot,
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
     () => false
   );
 
@@ -95,9 +87,9 @@ export default function ArchitectureCanvasSection() {
   const [actPhase, setActPhase] = useState<ActPhase>('monolith');
   const [displayPct, setDisplayPct] = useState(0);
 
-  // Reset direct DOM transition styles when entering compact/mobile mode
+  // Reset direct DOM transition styles when reduced-motion is enabled
   useEffect(() => {
-    if (isCompactMode) {
+    if (reducedMotion) {
       progressRef.current = 0.5;
       if (voidBackdropRef.current) voidBackdropRef.current.style.opacity = '0';
       if (hudLayerRef.current) {
@@ -106,9 +98,9 @@ export default function ArchitectureCanvasSection() {
       }
       if (diveCaptionRef.current) diveCaptionRef.current.style.opacity = '0';
     }
-  }, [isCompactMode]);
+  }, [reducedMotion]);
 
-  // Desktop (>=768px) Pinned 3-Act ScrollTrigger Choreography (scrub: 0.7, end: +=300%)
+  // Pinned 3-Act ScrollTrigger Choreography on BOTH Desktop (>=768px) and Mobile (<768px)
   useGSAP(
     () => {
       ensureGsapRegistered();
@@ -117,81 +109,87 @@ export default function ArchitectureCanvasSection() {
 
       const mm = gsap.matchMedia();
 
+      const bindPinnedChoreography = (endDistance: string, scrubVal: number) => {
+        let lastPct = -1;
+        let lastLayer: number | null | undefined = undefined;
+        let lastAct: ActPhase | undefined = undefined;
+
+        const applyDiveVisuals = (p: number) => {
+          const voidOpacity = smoothstep(0.82, 0.97, p);
+          if (voidBackdropRef.current) {
+            voidBackdropRef.current.style.opacity = voidOpacity.toFixed(3);
+          }
+
+          const hudFade = 1 - smoothstep(0.81, 0.9, p);
+          if (hudLayerRef.current) {
+            hudLayerRef.current.style.opacity = hudFade.toFixed(3);
+            const shiftY = (1 - hudFade) * -18;
+            hudLayerRef.current.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0)`;
+          }
+
+          const capIn = smoothstep(0.84, 0.9, p);
+          const capOut = 1 - smoothstep(0.95, 1.0, p);
+          if (diveCaptionRef.current) {
+            diveCaptionRef.current.style.opacity = (capIn * capOut).toFixed(3);
+          }
+
+          if (progressBarRef.current) {
+            progressBarRef.current.style.transform = `scaleX(${clamp01(p).toFixed(4)})`;
+          }
+        };
+
+        const st = ScrollTrigger.create({
+          trigger: section,
+          start: 'top top',
+          end: endDistance,
+          pin: true,
+          scrub: scrubVal,
+          anticipatePin: 1,
+          refreshPriority: 5,
+          onUpdate: (self) => {
+            const p = self.progress;
+            progressRef.current = p;
+            applyDiveVisuals(p);
+
+            const pct = Math.round(p * 100);
+            if (pct !== lastPct) {
+              lastPct = pct;
+              setDisplayPct(pct);
+            }
+
+            const nextAct = getActForProgress(p);
+            if (nextAct !== lastAct) {
+              lastAct = nextAct;
+              setActPhase(nextAct);
+            }
+
+            const nextLayer = getLayerIndexForProgress(p);
+            if (nextLayer !== lastLayer) {
+              lastLayer = nextLayer;
+              setActiveLayerIndex(nextLayer);
+            }
+          },
+        });
+
+        scrollTriggerRef.current = st;
+        applyDiveVisuals(st.progress);
+
+        return () => {
+          scrollTriggerRef.current = null;
+          st.kill();
+        };
+      };
+
+      // Desktop (>=768px): Exact original timings (end: +=300%, scrub: 0.7)
       mm.add(
         '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
-        () => {
-          let lastPct = -1;
-          let lastLayer: number | null | undefined = undefined;
-          let lastAct: ActPhase | undefined = undefined;
+        () => bindPinnedChoreography('+=300%', 0.7)
+      );
 
-          const applyDiveVisuals = (p: number) => {
-            // Smooth crossfade to pitch-black #020305 during Act III [0.82 -> 0.98]
-            const voidOpacity = smoothstep(0.82, 0.97, p);
-            if (voidBackdropRef.current) {
-              voidBackdropRef.current.style.opacity = voidOpacity.toFixed(3);
-            }
-
-            // Gently dissolve editorial left rail during Act III core dive
-            const hudFade = 1 - smoothstep(0.81, 0.9, p);
-            if (hudLayerRef.current) {
-              hudLayerRef.current.style.opacity = hudFade.toFixed(3);
-              const shiftY = (1 - hudFade) * -18;
-              hudLayerRef.current.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0)`;
-            }
-
-            // Brief cinema handoff caption bridging into 04 / ENGINEERED SYSTEMS
-            const capIn = smoothstep(0.84, 0.9, p);
-            const capOut = 1 - smoothstep(0.95, 1.0, p);
-            if (diveCaptionRef.current) {
-              diveCaptionRef.current.style.opacity = (capIn * capOut).toFixed(3);
-            }
-
-            if (progressBarRef.current) {
-              progressBarRef.current.style.transform = `scaleX(${clamp01(p).toFixed(4)})`;
-            }
-          };
-
-          const st = ScrollTrigger.create({
-            trigger: section,
-            start: 'top top',
-            end: '+=300%',
-            pin: true,
-            scrub: 0.7,
-            anticipatePin: 1,
-            refreshPriority: 5,
-            onUpdate: (self) => {
-              const p = self.progress;
-              progressRef.current = p;
-              applyDiveVisuals(p);
-
-              const pct = Math.round(p * 100);
-              if (pct !== lastPct) {
-                lastPct = pct;
-                setDisplayPct(pct);
-              }
-
-              const nextAct = getActForProgress(p);
-              if (nextAct !== lastAct) {
-                lastAct = nextAct;
-                setActPhase(nextAct);
-              }
-
-              const nextLayer = getLayerIndexForProgress(p);
-              if (nextLayer !== lastLayer) {
-                lastLayer = nextLayer;
-                setActiveLayerIndex(nextLayer);
-              }
-            },
-          });
-
-          scrollTriggerRef.current = st;
-          applyDiveVisuals(st.progress);
-
-          return () => {
-            scrollTriggerRef.current = null;
-            st.kill();
-          };
-        }
+      // Mobile (<768px): Full parity pinned 3-Act stack (end: +=200%, snappier scrub: 0.45)
+      mm.add(
+        '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+        () => bindPinnedChoreography('+=200%', 0.45)
       );
 
       return () => {
@@ -201,14 +199,13 @@ export default function ArchitectureCanvasSection() {
     { scope: sectionRef }
   );
 
-  // Clicking any ledger row smoothly scrolls to that layer on pinned desktop, or selects it directly on mobile/reduced-motion
   const handleSelectLayer = useCallback(
     (idx: number) => {
       const targetLayer = ARCH_LAYERS[idx];
       if (!targetLayer) return;
 
       const st = scrollTriggerRef.current;
-      if (!isCompactMode && st) {
+      if (!reducedMotion && st) {
         const targetY = st.start + (st.end - st.start) * targetLayer.scrollTarget;
         scrollTo(targetY, 0);
         return;
@@ -216,16 +213,18 @@ export default function ArchitectureCanvasSection() {
 
       setActiveLayerIndex(idx);
     },
-    [isCompactMode, scrollTo]
+    [reducedMotion, scrollTo]
   );
 
-  const resolvedActiveLayer = isCompactMode
+  const resolvedActiveLayer = reducedMotion
     ? (activeLayerIndex ?? 0)
     : activeLayerIndex;
-  const resolvedActPhase: ActPhase = isCompactMode ? 'inspect' : actPhase;
+  const resolvedActPhase: ActPhase = reducedMotion ? 'inspect' : actPhase;
 
   const effectiveHighlightIdx =
     hoveredLayerIndex !== null ? hoveredLayerIndex : resolvedActiveLayer;
+
+  const mobileDisplayLayer = ARCH_LAYERS[effectiveHighlightIdx ?? 0] ?? ARCH_LAYERS[0];
 
   const actLabel =
     resolvedActPhase === 'monolith'
@@ -239,10 +238,10 @@ export default function ArchitectureCanvasSection() {
       id="architecture"
       ref={sectionRef}
       data-theme-surface={theme}
-      className={`relative w-full overflow-hidden border-t border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] ${
-        isCompactMode
+      className={`relative w-full overflow-x-clip border-t border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] ${
+        reducedMotion
           ? 'py-20 sm:py-24'
-          : 'h-[100svh] min-h-[680px]'
+          : 'h-[100svh] min-h-[600px] md:min-h-[680px]'
       }`}
     >
       {/* Architectural Grid Backdrop */}
@@ -271,17 +270,15 @@ export default function ArchitectureCanvasSection() {
         className="pointer-events-none absolute inset-0 z-[2] bg-[#020305] will-change-[opacity]"
       />
 
-      {/* ===================================================================
-          DESKTOP PINNED FULL-STAGE 3D CANVAS (Hidden on compact mobile flow)
-         =================================================================== */}
-      {!isCompactMode && (
+      {/* Full-Stage 3D Exploded Stack Canvas (Pinned on BOTH Desktop & Mobile; static container on reduced motion) */}
+      {!reducedMotion && (
         <div
           data-cursor="SCRUB"
-          className="absolute inset-0 z-[5] h-full w-full"
+          className="absolute inset-0 z-[5] h-full w-full pointer-events-none md:pointer-events-auto"
         >
           <ArchitectureStackCanvas
             progressRef={progressRef}
-            activeLayerIndex={activeLayerIndex}
+            activeLayerIndex={resolvedActiveLayer}
             hoveredLayerIndex={hoveredLayerIndex}
             sectionRef={sectionRef}
             theme={theme}
@@ -291,90 +288,67 @@ export default function ArchitectureCanvasSection() {
       )}
 
       {/* Act III Centered Cinema Transition Caption */}
-      {!isCompactMode && (
+      {!reducedMotion && (
         <div
           ref={diveCaptionRef}
           aria-hidden="true"
           style={{ opacity: 0 }}
           className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-end pb-16 text-center will-change-[opacity]"
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#F4F2EC]/18 bg-[#020305]/80 px-4 py-1.5 font-mono-tabular text-[10px] tracking-[0.2em] uppercase text-[#F4F2EC] backdrop-blur-md">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#F4F2EC]/18 bg-[#020305]/82 px-4 py-1.5 font-mono-tabular text-[10px] tracking-[0.2em] uppercase text-[#F4F2EC] backdrop-blur-md">
             <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C] animate-pulse" />
             <span>ENTERING 04 / ENGINEERED SYSTEMS</span>
           </span>
         </div>
       )}
 
-      {/* ===================================================================
-          EDITORIAL HUD & 4-TIER INTERACTIVE ARCHITECTURE LEDGER
-         =================================================================== */}
+      {/* Editorial HUD & Synced Layer Specification Overlay */}
       <div
         ref={hudLayerRef}
-        className={`relative z-10 mx-auto flex w-full max-w-[1440px] flex-col justify-between px-5 sm:px-10 will-change-[opacity,transform] ${
-          isCompactMode
+        className={`relative z-10 mx-auto flex w-full max-w-[1440px] flex-col justify-between px-4 sm:px-10 will-change-[opacity,transform] ${
+          reducedMotion
             ? 'gap-7'
-            : 'h-full pt-20 pb-7 sm:pt-24 sm:pb-9 pointer-events-none'
+            : 'h-full pt-18 pb-4 md:pt-24 md:pb-9 pointer-events-none'
         }`}
       >
         {/* Top Row: Section Header + Live Telemetry Pill */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-xl space-y-2">
-            <div className="flex items-center gap-2.5 font-mono-tabular text-[11px] tracking-[0.18em] uppercase text-[var(--ink-muted)]">
+        <div className="flex flex-wrap items-start justify-between gap-2 md:gap-4">
+          <div className="max-w-xl space-y-1 md:space-y-2">
+            <div className="flex items-center gap-2 font-mono-tabular text-[10px] md:text-[11px] tracking-[0.18em] uppercase text-[var(--ink-muted)]">
               <span className="font-semibold text-[#FF4D1C]">03</span>
               <span>/</span>
               <span>ARCHITECTURE</span>
-              <span className="opacity-35">·</span>
-              <span className="text-[var(--ink-secondary)]">
+              <span className="hidden sm:inline opacity-35">·</span>
+              <span className="hidden sm:inline text-[var(--ink-secondary)]">
                 4-TIER SYSTEM STACK
               </span>
             </div>
-            <h2 className="font-display text-[clamp(2.4rem,4.6vw,4.15rem)] uppercase leading-[0.92] text-[var(--ink)]">
+            <h2 className="font-display text-[clamp(1.85rem,4.6vw,4.15rem)] uppercase leading-[0.92] text-[var(--ink)]">
               Exploded Stack
             </h2>
-            <p className="max-w-md text-xs sm:text-sm leading-relaxed text-[var(--ink-secondary)]">
+            <p className="hidden md:block max-w-md text-xs sm:text-sm leading-relaxed text-[var(--ink-secondary)]">
               {site.bio}
             </p>
           </div>
 
-          {!isCompactMode && (
-            <div className="flex items-center gap-2.5 rounded-full border border-[var(--hairline)] bg-[var(--surface-glass)] px-3.5 py-1.5 font-mono-tabular text-[10px] tracking-[0.14em] uppercase backdrop-blur-md">
+          {!reducedMotion && (
+            <div className="flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-[var(--surface-glass)] px-3 py-1 md:px-3.5 md:py-1.5 font-mono-tabular text-[9.5px] md:text-[10px] tracking-[0.14em] uppercase backdrop-blur-md">
               <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
               <span className="text-[var(--ink-secondary)]">{actLabel}</span>
               <span className="opacity-25">|</span>
-              <span className="w-8 text-right font-semibold text-[#FF4D1C]">
+              <span className="w-7 text-right font-semibold text-[#FF4D1C]">
                 {String(displayPct).padStart(2, '0')}%
               </span>
             </div>
           )}
         </div>
 
-        {/* Mobile / Compact Interactive 3D Exploded Stack Viewport (Non-Pinned) */}
-        {isCompactMode && (
-          <div className="relative h-[340px] sm:h-[390px] w-full overflow-hidden rounded-2xl border border-[var(--hairline-strong)] bg-[#0A0C12] shadow-[0_24px_48px_-28px_rgba(0,0,0,0.55)]">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-35"
-              style={{
-                backgroundImage:
-                  'linear-gradient(to right, rgba(244,242,236,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(244,242,236,0.06) 1px, transparent 1px)',
-                backgroundSize: '36px 36px',
-              }}
-            />
-            <div className="pointer-events-none absolute inset-x-3.5 top-3 z-10 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F4F2EC]/14 bg-[#0D1017]/80 px-2.5 py-1 font-mono-tabular text-[9px] tracking-[0.14em] uppercase text-[#C9D0DF] backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
-                <span>
-                  {ARCH_LAYERS[activeLayerIndex ?? 0]?.code} {'//'}{' '}
-                  {ARCH_LAYERS[activeLayerIndex ?? 0]?.name}
-                </span>
-              </span>
-              <span className="font-mono-tabular text-[9px] tracking-[0.14em] uppercase text-[#8A92A6]">
-                TAP LAYER BELOW
-              </span>
-            </div>
+        {/* Reduced-Motion Fallback Canvas */}
+        {reducedMotion && (
+          <div className="relative h-[340px] sm:h-[390px] w-full overflow-hidden rounded-2xl border border-[var(--hairline-strong)] bg-[#0A0C12]">
             <ArchitectureStackCanvas
               progressRef={progressRef}
-              activeLayerIndex={activeLayerIndex ?? 0}
+              activeLayerIndex={resolvedActiveLayer}
               hoveredLayerIndex={hoveredLayerIndex}
               sectionRef={sectionRef}
               theme={theme}
@@ -383,12 +357,75 @@ export default function ArchitectureCanvasSection() {
           </div>
         )}
 
-        {/* Left Editorial Rail (Desktop) / Compact Tappable Accordion (Mobile) */}
+        {/* MOBILE (<768px) BOTTOM ACTIVE-LAYER READOUT CARD (Framed cleanly below top 52% 3D stack) */}
+        {!reducedMotion && (
+          <div className="pointer-events-auto mt-auto md:hidden space-y-2.5">
+            <div className="relative overflow-hidden rounded-2xl border border-[var(--hairline-strong)] bg-[var(--surface-glass)] p-4 backdrop-blur-xl shadow-[0_18px_42px_-18px_rgba(0,0,0,0.45)]">
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0 w-[3px]"
+                style={{ backgroundColor: mobileDisplayLayer.rimHex }}
+              />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-mono-tabular text-[11px] font-semibold tracking-[0.14em] uppercase">
+                  <span style={{ color: mobileDisplayLayer.rimHex }}>
+                    {mobileDisplayLayer.index}
+                  </span>
+                  <span className="opacity-35">/</span>
+                  <span className="text-[var(--ink)]">
+                    {mobileDisplayLayer.name}
+                  </span>
+                </div>
+                <span className="font-mono-tabular text-[10px] tracking-[0.14em] text-[var(--ink-muted)]">
+                  {mobileDisplayLayer.code}
+                </span>
+              </div>
+
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                {mobileDisplayLayer.description}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {mobileDisplayLayer.techs.map((tech) => (
+                  <span
+                    key={tech}
+                    className="rounded-md border border-[var(--hairline)] bg-[var(--chip-elevated-bg)] px-2 py-0.5 font-mono-tabular text-[10px] text-[var(--ink)]"
+                  >
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Compact 4-Layer Quick Jump Bar */}
+            <div className="grid grid-cols-4 gap-1.5">
+              {ARCH_LAYERS.map((layer, idx) => {
+                const isSelected = (effectiveHighlightIdx ?? 0) === idx;
+                return (
+                  <button
+                    key={layer.id}
+                    type="button"
+                    onClick={() => handleSelectLayer(idx)}
+                    className={`rounded-lg border px-2 py-1.5 text-center font-mono-tabular text-[9.5px] font-semibold tracking-[0.12em] uppercase transition-colors backdrop-blur-md cursor-pointer ${
+                      isSelected
+                        ? 'border-[#FF4D1C]/80 bg-[#FF4D1C]/18 text-[var(--ink)]'
+                        : 'border-[var(--hairline)] bg-[var(--surface-glass)] text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {layer.code}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* DESKTOP (>=768px) & REDUCED-MOTION LEFT EDITORIAL 4-ROW LEDGER */}
         <div
-          className={`flex flex-col gap-3 ${
-            isCompactMode
-              ? 'w-full'
-              : 'pointer-events-auto my-auto w-full max-w-[470px] lg:max-w-[500px]'
+          className={`flex-col gap-3 ${
+            reducedMotion
+              ? 'flex w-full'
+              : 'hidden md:flex pointer-events-auto my-auto w-full max-w-[470px] lg:max-w-[500px]'
           }`}
         >
           <div
@@ -406,16 +443,16 @@ export default function ArchitectureCanvasSection() {
                   type="button"
                   onClick={() => handleSelectLayer(idx)}
                   onMouseEnter={() => {
-                    if (!isCompactMode) setHoveredLayerIndex(idx);
+                    if (!reducedMotion) setHoveredLayerIndex(idx);
                   }}
                   onMouseLeave={() => {
-                    if (!isCompactMode) setHoveredLayerIndex(null);
+                    if (!reducedMotion) setHoveredLayerIndex(null);
                   }}
                   onFocus={() => {
-                    if (!isCompactMode) setHoveredLayerIndex(idx);
+                    if (!reducedMotion) setHoveredLayerIndex(idx);
                   }}
                   onBlur={() => {
-                    if (!isCompactMode) setHoveredLayerIndex(null);
+                    if (!reducedMotion) setHoveredLayerIndex(null);
                   }}
                   aria-expanded={isSelected}
                   data-cursor="INSPECT"
@@ -425,7 +462,6 @@ export default function ArchitectureCanvasSection() {
                       : 'border-[var(--hairline)] bg-[var(--surface-glass)]/65 hover:border-[var(--hairline-strong)] hover:bg-[var(--surface-glass)]'
                   }`}
                 >
-                  {/* Crisp Left Accent Indicator Bar */}
                   <span
                     aria-hidden="true"
                     className="absolute inset-y-0 left-0 w-[3px] transition-opacity duration-300"
@@ -472,7 +508,6 @@ export default function ArchitectureCanvasSection() {
                       </div>
                     </div>
 
-                    {/* Smoothly Expanded Specification Detail & Tech Pills */}
                     <div
                       className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out ${
                         isSelected
@@ -507,23 +542,41 @@ export default function ArchitectureCanvasSection() {
         </div>
 
         {/* Bottom Scrub Progress Hairline (Desktop Pinned) */}
-        {!isCompactMode && (
-          <div className="flex items-center justify-between gap-6">
+        {!reducedMotion && (
+          <div className="hidden md:flex items-center justify-between gap-6">
             <div className="flex items-center gap-3 font-mono-tabular text-[10px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
-              <span className={resolvedActPhase === 'monolith' ? 'text-[#FF4D1C] font-semibold' : ''}>
+              <span
+                className={
+                  resolvedActPhase === 'monolith'
+                    ? 'text-[#FF4D1C] font-semibold'
+                    : ''
+                }
+              >
                 01 MONOLITH
               </span>
               <span className="opacity-30">→</span>
-              <span className={resolvedActPhase === 'inspect' ? 'text-[#FF4D1C] font-semibold' : ''}>
+              <span
+                className={
+                  resolvedActPhase === 'inspect'
+                    ? 'text-[#FF4D1C] font-semibold'
+                    : ''
+                }
+              >
                 02 EXPLODE &amp; INSPECT
               </span>
               <span className="opacity-30">→</span>
-              <span className={resolvedActPhase === 'dive' ? 'text-[#FF4D1C] font-semibold' : ''}>
+              <span
+                className={
+                  resolvedActPhase === 'dive'
+                    ? 'text-[#FF4D1C] font-semibold'
+                    : ''
+                }
+              >
                 03 CORE DIVE
               </span>
             </div>
 
-            <div className="hidden sm:block relative h-[2px] w-48 overflow-hidden rounded-full bg-[var(--hairline)]">
+            <div className="relative h-[2px] w-48 overflow-hidden rounded-full bg-[var(--hairline)]">
               <span
                 ref={progressBarRef}
                 style={{ transform: 'scaleX(0)' }}

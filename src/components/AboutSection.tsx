@@ -50,7 +50,9 @@ export default function AboutSection() {
   const milestonesWrapRef = useRef<HTMLDivElement>(null);
   const spineFillRef = useRef<HTMLSpanElement>(null);
   const scanlineRef = useRef<HTMLDivElement>(null);
+  const mobileScanlineRef = useRef<HTMLDivElement>(null);
   const telemetryStageRef = useRef<HTMLDivElement>(null);
+  const mobileTelemetryStageRef = useRef<HTMLDivElement>(null);
   const prevTelemetryIdRef = useRef<string | null>(null);
 
   const marqueeTrackARef = useRef<HTMLDivElement>(null);
@@ -111,11 +113,17 @@ export default function AboutSection() {
 
     if (prefersReducedMotion) return;
 
-    const laser = scanlineRef.current;
-    const stage = telemetryStageRef.current;
-    if (laser) {
+    const lasers = [scanlineRef.current, mobileScanlineRef.current].filter(
+      (el): el is HTMLDivElement => Boolean(el)
+    );
+    const stages = [
+      telemetryStageRef.current,
+      mobileTelemetryStageRef.current,
+    ].filter((el): el is HTMLDivElement => Boolean(el));
+
+    if (lasers.length) {
       gsap.fromTo(
-        laser,
+        lasers,
         { yPercent: -10, scaleY: 1.6, opacity: 0 },
         {
           yPercent: 1050,
@@ -133,9 +141,9 @@ export default function AboutSection() {
       );
     }
 
-    if (stage) {
+    if (stages.length) {
       gsap.fromTo(
-        stage,
+        stages,
         { opacity: 0.35, y: 6 },
         {
           opacity: 1,
@@ -392,10 +400,10 @@ export default function AboutSection() {
             </div>
           </div>
 
-          {/* Live Scroll-Driven Obsidian CAD Telemetry Viewport (Zero WebGL) */}
+          {/* Live Scroll-Driven Obsidian CAD Telemetry Viewport (Desktop Sticky Left Rail) */}
           <div
             data-about-reveal
-            className="relative overflow-hidden rounded-2xl border border-[var(--hairline-strong)] bg-[#0A0D14] p-4 shadow-[0_24px_54px_-24px_rgba(0,0,0,0.68)]"
+            className="relative hidden lg:block overflow-hidden rounded-2xl border border-[var(--hairline-strong)] bg-[#0A0D14] p-4 shadow-[0_24px_54px_-24px_rgba(0,0,0,0.68)]"
           >
             {/* Architectural drafting grid backdrop */}
             <div
@@ -662,8 +670,67 @@ export default function AboutSection() {
             <div
               ref={milestonesWrapRef}
               onPointerLeave={() => setOverrideIdx(null)}
-              className="relative pl-6 sm:pl-7"
+              className="relative space-y-4"
             >
+              {/* Mobile & Tablet (<lg): Compact Top-Sticky Scroll-Driven Telemetry Core */}
+              <div className="sticky top-[68px] z-30 lg:hidden">
+                <div className="relative overflow-hidden rounded-xl border border-[#FF4D1C]/35 bg-[#0A0D14]/94 p-3 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-28"
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(to right, rgba(244,242,236,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(244,242,236,0.06) 1px, transparent 1px)',
+                      backgroundSize: '20px 20px',
+                    }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-[#FF4D1C]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-[#FF4D1C]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-[#FF4D1C]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-1.5 right-1.5 h-2 w-2 border-b border-r border-[#FF4D1C]"
+                  />
+                  <div
+                    ref={mobileScanlineRef}
+                    aria-hidden="true"
+                    style={{ opacity: 0 }}
+                    className="pointer-events-none absolute inset-x-0 top-0 z-20 h-2.5 bg-gradient-to-b from-transparent via-[#FF4D1C]/85 to-transparent will-change-transform"
+                  />
+
+                  <div className="relative z-10 mb-2 flex items-center justify-between border-b border-[#F4F2EC]/10 pb-1.5 font-mono-tabular text-[9px] tracking-[0.14em] uppercase">
+                    <span className="inline-flex items-center gap-1.5 text-[#C7CDD9]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
+                      <span>SYS // LHE 31.52°N</span>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[#FF4D1C]">
+                        0{activeIdx + 1} / 0{milestones.length}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    ref={mobileTelemetryStageRef}
+                    className="relative z-10 h-[152px] w-full"
+                  >
+                    <MilestoneHologramGraphic
+                      milestoneId={activeMilestone?.id ?? 'itu-bscs'}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative pl-6 sm:pl-7">
               {/* Hairline vertical circuit track */}
               <div
                 aria-hidden="true"
@@ -778,6 +845,7 @@ export default function AboutSection() {
                     </div>
                   );
                 })}
+              </div>
               </div>
             </div>
           </div>

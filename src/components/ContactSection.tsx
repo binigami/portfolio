@@ -109,11 +109,10 @@ export default function ContactSection() {
     }
   }, []);
 
-  // Pinned 4-Act Flight Choreography on Desktop (>=768px) + Unpinned Smooth Scrub on Mobile (<768px)
+  // Pinned 4-Act Flight Choreography on BOTH Desktop (>=768px) and Mobile (<768px)
   useEffect(() => {
     ensureGsapRegistered();
     const section = sectionRef.current;
-    const pedestal = pedestalAnchorRef.current;
     if (!section) return undefined;
 
     const reduced = window.matchMedia(
@@ -129,8 +128,7 @@ export default function ContactSection() {
 
     const mm = gsap.matchMedia();
 
-    // DESKTOP (>=768px): Pinned 4-Act Flight Choreography (scrub: 0.7, +=340%)
-    mm.add('(min-width: 768px)', () => {
+    const bindPinnedFlight = (endDistance: string, scrubVal: number) => {
       const proxy = { p: 0 };
       progressRef.current = 0;
       applyDesktopDOM(0);
@@ -148,9 +146,9 @@ export default function ContactSection() {
         scrollTrigger: {
           trigger: section,
           start: 'top top',
-          end: '+=340%',
+          end: endDistance,
           pin: true,
-          scrub: 0.7,
+          scrub: scrubVal,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           refreshPriority: 1,
@@ -167,51 +165,13 @@ export default function ContactSection() {
         tween.scrollTrigger?.kill();
         tween.kill();
       };
-    });
+    };
 
-    // MOBILE (<768px): Unpinned smooth native scrolling — layout immediately visible, crane scrubs cleanly
-    mm.add('(max-width: 767px)', () => {
-      // Ensure left column, footer & pedestal chrome are fully visible on mobile
-      if (leftColRef.current) {
-        gsap.set(leftColRef.current, { opacity: 1, y: 0 });
-        leftColRef.current.style.pointerEvents = 'auto';
-      }
-      if (footerRef.current) {
-        gsap.set(footerRef.current, { opacity: 1, y: 0 });
-        footerRef.current.style.pointerEvents = 'auto';
-      }
-      if (pedestalChromeRef.current) {
-        gsap.set(pedestalChromeRef.current, { opacity: 1 });
-      }
-      if (centerTagRef.current) {
-        gsap.set(centerTagRef.current, { opacity: 0 });
-      }
+    // DESKTOP (>=768px): Exact original timings (scrub: 0.7, +=340%)
+    mm.add('(min-width: 768px)', () => bindPinnedFlight('+=340%', 0.7));
 
-      const proxy = { p: 0 };
-      progressRef.current = 0;
-
-      const tween = gsap.to(proxy, {
-        p: 1,
-        ease: 'none',
-        onUpdate: () => {
-          progressRef.current = proxy.p;
-          const landedNow = proxy.p >= 0.72;
-          setIsLanded((prev) => (prev === landedNow ? prev : landedNow));
-        },
-        scrollTrigger: {
-          trigger: pedestal ?? section,
-          start: 'top 88%',
-          end: 'center 46%',
-          scrub: 0.5,
-          invalidateOnRefresh: true,
-        },
-      });
-
-      return () => {
-        tween.scrollTrigger?.kill();
-        tween.kill();
-      };
-    });
+    // MOBILE (<768px): Full parity pinned 4-Act flight (snappier scrub: 0.45, +=220%)
+    mm.add('(max-width: 767px)', () => bindPinnedFlight('+=220%', 0.45));
 
     return () => {
       mm.revert();
@@ -223,7 +183,7 @@ export default function ContactSection() {
       id="contact"
       ref={sectionRef}
       data-theme-surface={theme}
-      className="relative w-full scroll-mt-24 border-t border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] overflow-x-clip md:flex md:h-[100svh] md:min-h-[680px] md:flex-col md:justify-between md:overflow-hidden"
+      className="relative flex h-[100svh] min-h-[600px] md:min-h-[680px] w-full flex-col justify-between scroll-mt-24 border-t border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] overflow-x-clip"
     >
       {/* Interactive slow-breathing gravitational dot & Ember ripple canvas */}
       <ContactBackgroundCanvas ref={canvasRef} />
@@ -241,11 +201,11 @@ export default function ContactSection() {
         className="absolute inset-0 z-10 h-full w-full"
       />
 
-      {/* ACT 1 CENTERED TELEMETRY TAG (Desktop only, fades out cleanly once folded at 0.34 -> 0.38) */}
+      {/* ACT 1 CENTERED TELEMETRY TAG (Desktop & Mobile, fades out cleanly once folded at 0.34 -> 0.38) */}
       <div
         ref={centerTagRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-[16%] z-20 hidden md:flex justify-center opacity-0 will-change-[opacity,transform]"
+        className="pointer-events-none absolute inset-x-0 bottom-[16%] z-20 flex justify-center opacity-0 will-change-[opacity,transform]"
       >
         <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/82 px-4 py-1.5 font-mono-tabular text-[11px] tracking-[0.18em] uppercase text-[var(--ink-muted)] backdrop-blur-md">
           <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
@@ -262,15 +222,15 @@ export default function ContactSection() {
       </div>
 
       {/* FOREGROUND EDITORIAL LAYER (z-20 so Contact buttons & drag hit zone stay cleanly interactive) */}
-      <div className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-5 pt-24 pb-10 sm:px-10 sm:pt-28 sm:pb-12 pointer-events-none">
-        {/* Balanced 2-Column Editorial + Right-Column CAD Pedestal Anchor */}
-        <div className="my-auto grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-8">
+      <div className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-4 pt-18 pb-4 sm:px-10 md:pt-28 md:pb-12 pointer-events-none">
+        {/* Balanced 2-Column Editorial + Dedicated CAD Pedestal Anchor (Zero overlap on 360px-430px phones) */}
+        <div className="my-auto grid grid-cols-1 gap-4 md:gap-10 lg:grid-cols-12 lg:items-center lg:gap-8">
           {/* Left Column (7 cols): Metadata, Monumental Headline, Bio & CTA Pills */}
           <div
             ref={leftColRef}
-            className="lg:col-span-7 md:opacity-0 will-change-[opacity,transform]"
+            className="lg:col-span-7 opacity-0 will-change-[opacity,transform]"
           >
-            <div className="flex flex-wrap items-center gap-2.5 font-mono-tabular text-[11px] tracking-[0.18em] uppercase text-[var(--ink-muted)]">
+            <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-[10px] sm:text-[11px] tracking-[0.18em] uppercase text-[var(--ink-muted)]">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
               <span className="font-semibold text-[#FF4D1C]">06</span>
               <span>/</span>
@@ -279,16 +239,16 @@ export default function ContactSection() {
               <span>{site.location}</span>
             </div>
 
-            <div className="mt-6 max-w-3xl space-y-6">
+            <div className="mt-3 md:mt-6 max-w-3xl space-y-2.5 md:space-y-6">
               <h2
                 aria-label="Let's build resilient systems."
-                className="font-display split-display text-[clamp(2.85rem,7.2vw,6.4rem)] uppercase leading-[0.89] tracking-[-0.02em] text-[var(--ink)]"
+                className="font-display split-display text-[clamp(2.15rem,7.2vw,6.4rem)] uppercase leading-[0.89] tracking-[-0.02em] text-[var(--ink)]"
               >
                 <span className="text-[#FF4D1C]">LET&apos;S</span> BUILD
                 RESILIENT SYSTEMS.
               </h2>
 
-              <p className="max-w-xl text-base sm:text-lg leading-relaxed text-[var(--ink-secondary)]">
+              <p className="max-w-xl text-xs sm:text-base md:text-lg leading-relaxed text-[var(--ink-secondary)]">
                 Open to engineering internships, local-first product
                 collaborations, and challenging systems work. Reach out directly
                 by email or explore the repositories on GitHub.
@@ -296,24 +256,24 @@ export default function ContactSection() {
             </div>
 
             {/* Direct Email Copy (emits Ember canvas ripple + 500ms facet burst) + Magnetic Social Channels */}
-            <div className="mt-10 flex flex-wrap items-center gap-3 sm:gap-3.5">
+            <div className="mt-4 md:mt-10 flex flex-wrap items-center gap-2 sm:gap-3.5">
               <Magnet padding={28} magnetStrength={3.5} maxOffset={9}>
                 <button
                   type="button"
                   onClick={handleCopy}
                   data-cursor={copied ? 'COPIED ✓' : 'COPY'}
-                  className={`inline-flex items-center gap-3 rounded-full px-6 py-3.5 text-sm font-semibold transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF4D1C] ${
+                  className={`inline-flex items-center gap-2.5 sm:gap-3 rounded-full px-4 py-2.5 sm:px-6 sm:py-3.5 text-xs sm:text-sm font-semibold transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF4D1C] ${
                     copied
                       ? 'bg-[#FF4D1C] text-[#F4F2EC] shadow-[0_14px_34px_-12px_rgba(255,77,28,0.65)]'
                       : 'bg-[var(--surface-invert)] text-[var(--ink-invert)] hover:bg-[#FF4D1C] hover:text-[#F4F2EC]'
                   }`}
                 >
                   {copied ? (
-                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Copy className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                   )}
-                  <span className="font-mono-tabular text-xs sm:text-sm">
+                  <span className="font-mono-tabular text-[11px] sm:text-sm">
                     {copied ? 'Copied to clipboard' : site.email}
                   </span>
                 </button>
@@ -323,7 +283,7 @@ export default function ContactSection() {
                 <a
                   href={`mailto:${site.email}`}
                   data-cursor="MAIL ↗"
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-5 py-3.5 font-mono-tabular text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-invert)] hover:text-[var(--ink-invert)]"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-3.5 py-2.5 sm:px-5 sm:py-3.5 font-mono-tabular text-[10.5px] sm:text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-invert)] hover:text-[var(--ink-invert)]"
                 >
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Compose</span>
@@ -336,7 +296,7 @@ export default function ContactSection() {
                   target="_blank"
                   rel="noreferrer"
                   data-cursor="OPEN ↗"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-5 py-3.5 font-mono-tabular text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-invert)] hover:text-[var(--ink-invert)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-3.5 py-2.5 sm:px-5 sm:py-3.5 font-mono-tabular text-[10.5px] sm:text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-invert)] hover:text-[var(--ink-invert)]"
                 >
                   <span>GitHub</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -349,7 +309,7 @@ export default function ContactSection() {
                   target="_blank"
                   rel="noreferrer"
                   data-cursor="OPEN ↗"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-5 py-3.5 font-mono-tabular text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-invert)] hover:text-[var(--ink-invert)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-3.5 py-2.5 sm:px-5 sm:py-3.5 font-mono-tabular text-[10.5px] sm:text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-invert)] hover:text-[var(--ink-invert)]"
                 >
                   <span>LinkedIn</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -363,7 +323,7 @@ export default function ContactSection() {
                     target="_blank"
                     rel="noreferrer"
                     data-cursor="PDF ↗"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-5 py-3.5 font-mono-tabular text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[#FF4D1C] hover:bg-[#FF4D1C] hover:text-[#F4F2EC]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 px-3.5 py-2.5 sm:px-5 sm:py-3.5 font-mono-tabular text-[10.5px] sm:text-xs font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[#FF4D1C] hover:bg-[#FF4D1C] hover:text-[#F4F2EC]"
                   >
                     <span>Resume</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -373,17 +333,17 @@ export default function ContactSection() {
             </div>
           </div>
 
-          {/* Right Column (5 cols on desktop, centered on mobile): CAD Pedestal Anchor & Invisible Drag-Hit Zone */}
-          <div className="relative mx-auto w-full max-w-[440px] lg:col-span-5 lg:max-w-none">
+          {/* Right Column (5 cols desktop, dedicated lower pedestal box on mobile): CAD Pedestal Anchor & Touch-Drag Zone */}
+          <div className="relative mx-auto w-full max-w-[340px] sm:max-w-[440px] lg:col-span-5 lg:max-w-none">
             <div
               ref={pedestalAnchorRef}
-              className="relative h-[300px] w-full sm:h-[340px] lg:h-[450px]"
+              className="relative h-[200px] w-full sm:h-[260px] lg:h-[450px]"
             >
               {/* Subtle CAD registration corner marks (reveal in Act 3 alongside Contact layout) */}
               <div
                 ref={pedestalChromeRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-3 sm:inset-4 md:opacity-0 will-change-[opacity]"
+                className="pointer-events-none absolute inset-2 sm:inset-4 opacity-0 will-change-[opacity]"
               >
                 <span className="absolute left-0 top-0 h-3 w-3 border-l border-t border-[var(--hairline-strong)]" />
                 <span className="absolute right-0 top-0 h-3 w-3 border-r border-t border-[var(--hairline-strong)]" />
@@ -447,20 +407,20 @@ export default function ContactSection() {
         {/* Cleanly Aligned Editorial Footer Bar (reveals in Act 3) */}
         <footer
           ref={footerRef}
-          className="mt-14 flex flex-col gap-4 border-t border-[var(--hairline)] pt-5 sm:flex-row sm:items-center sm:justify-between lg:mt-10 md:opacity-0 will-change-[opacity,transform]"
+          className="mt-2 md:mt-10 flex flex-row items-center justify-between gap-3 border-t border-[var(--hairline)] pt-3 md:pt-5 opacity-0 will-change-[opacity,transform]"
         >
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-              <span className="inline-flex items-center gap-2 font-sans text-sm font-bold normal-case tracking-[-0.03em] text-[var(--ink)]">
+          <div className="space-y-0.5 md:space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-1 font-mono-tabular text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              <span className="inline-flex items-center gap-2 font-sans text-xs sm:text-sm font-bold normal-case tracking-[-0.03em] text-[var(--ink)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
                 {site.wordmark}
               </span>
-              <span className="opacity-35">/</span>
-              <span>{site.name}</span>
-              <span className="opacity-35">·</span>
-              <span>{site.education}</span>
+              <span className="hidden sm:inline opacity-35">/</span>
+              <span className="hidden sm:inline">{site.name}</span>
+              <span className="hidden md:inline opacity-35">·</span>
+              <span className="hidden md:inline">{site.education}</span>
             </div>
-            <p className="font-mono-tabular text-[10px] tracking-[0.06em] text-[var(--ink-muted)]/65">
+            <p className="hidden sm:block font-mono-tabular text-[10px] tracking-[0.06em] text-[var(--ink-muted)]/65">
               Infinity Stones 3D model by Anthony Yanez (CC-BY-4.0) · 3D Origami
               crane by JuanG3D (CC-BY-4.0)
             </p>

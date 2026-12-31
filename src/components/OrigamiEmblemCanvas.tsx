@@ -623,7 +623,7 @@ const OrigamiEmblemCanvas = forwardRef<
       let prefersReduced = reducedQuery.matches;
       let isMobile = window.innerWidth < 768;
 
-      const getDprCap = () => (isMobile ? 1.0 : 1.5);
+      const getDprCap = () => (isMobile ? 1.25 : 1.5);
 
       let renderer: ThreeNS.WebGLRenderer;
       try {
@@ -681,9 +681,11 @@ const OrigamiEmblemCanvas = forwardRef<
         const w = Math.max(1, container.clientWidth);
         const h = Math.max(1, container.clientHeight);
         isMobile = window.innerWidth < 768;
+        const aspect = w / h;
 
-        camera.position.z = isMobile ? 10.8 : 10.6;
-        camera.aspect = w / h;
+        camera.position.z =
+          isMobile && aspect < 1 ? (aspect < 0.62 ? 13.8 : 12.2) : 10.6;
+        camera.aspect = aspect;
         camera.updateProjectionMatrix();
         camera.updateMatrixWorld();
 
@@ -713,16 +715,18 @@ const OrigamiEmblemCanvas = forwardRef<
 
           const boxWorldH = (aRect.height / cRect.height) * (halfH * 2);
           const boxWorldW = (aRect.width / cRect.width) * (halfW * 2);
-          const fitScale = Math.min(boxWorldH / 3.4, boxWorldW / 3.9);
-          layoutMetrics.landingScale = clamp(fitScale, 0.72, 1.12);
+          const fitScale = Math.min(boxWorldH / 3.25, boxWorldW / 3.7);
+          layoutMetrics.landingScale = isMobile
+            ? clamp(fitScale, 0.52, 0.88)
+            : clamp(fitScale, 0.72, 1.12);
           layoutMetrics.heroCenterScale = isMobile
-            ? clamp(fitScale * 1.05, 0.78, 1.1)
+            ? clamp(halfW / 1.75, 0.76, 1.06)
             : clamp(layoutMetrics.landingScale * 1.25, 1.12, 1.38);
         } else {
           layoutMetrics.landingX = isMobile ? 0 : halfW * 0.44;
-          layoutMetrics.landingY = 0.12;
-          layoutMetrics.landingScale = 1.0;
-          layoutMetrics.heroCenterScale = 1.25;
+          layoutMetrics.landingY = isMobile ? -1.45 : 0.12;
+          layoutMetrics.landingScale = isMobile ? 0.68 : 1.0;
+          layoutMetrics.heroCenterScale = isMobile ? 0.88 : 1.25;
         }
       };
 
@@ -1168,31 +1172,8 @@ const OrigamiEmblemCanvas = forwardRef<
           foldT = 1;
           unlockFactor = 1;
           pedestalReveal = 1;
-        } else if (isMobile) {
-          // Mobile (<768px): Unpinned smooth scroll fold -> glide cleanly onto centered pedestal
-          foldT = clamp01(p / 0.68);
-          const glideT = smoothstep(0.55, 0.96, p);
-          unlockFactor = smoothstep(0.75, 0.95, p);
-          pedestalReveal = smoothstep(0.18, 0.72, p);
-
-          const poseBlend = easeOutCubic(foldT);
-          const floatY = Math.sin(elapsed * 1.35) * 0.06 * unlockFactor;
-          const floatRoll = Math.cos(elapsed * 0.95) * 0.035 * unlockFactor;
-
-          posX = layoutMetrics.landingX;
-          posY =
-            layoutMetrics.landingY +
-            lerp(0.55, 0.06, glideT) +
-            floatY;
-          posZ = lerp(-0.35, 0, glideT);
-          rotX = lerp(0.62, 0.16, poseBlend);
-          rotY = lerp(-0.18, -0.52, poseBlend);
-          rotZ = floatRoll;
-          craneScale = layoutMetrics.landingScale * lerp(0.88, 1.0, glideT);
-          choreoFlash =
-            smoothstep(0.65, 0.72, p) * (1 - smoothstep(0.72, 0.84, p));
         } else {
-          // DESKTOP (>=768px): Full-Viewport 4-Act Flight Choreography
+          // UNIFIED FULL-VIEWPORT 4-ACT FLIGHT CHOREOGRAPHY (Desktop >=768px & Mobile <768px)
           foldT = clamp01((p - 0.04) / (0.33 - 0.04));
           unlockFactor = smoothstep(0.88, 0.94, p);
           pedestalReveal = smoothstep(0.56, 0.76, p);

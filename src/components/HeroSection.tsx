@@ -154,13 +154,14 @@ export default function HeroSection() {
         );
 
       // Pinned scroll-exit choreography: BILAL splits horizontally + seamless transition into About
+      const isMobileViewport = window.innerWidth < 768;
       const exitTl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
           start: 'top top',
-          end: '+=115%',
+          end: isMobileViewport ? '+=82%' : '+=115%',
           pin: true,
-          scrub: 0.55,
+          scrub: isMobileViewport ? 0.45 : 0.55,
           anticipatePin: 1,
           refreshPriority: 10,
           onUpdate: (self) => {
@@ -242,7 +243,7 @@ export default function HeroSection() {
       id="hero"
       ref={sectionRef}
       data-theme-surface={theme}
-      className="relative h-[100svh] min-h-[640px] w-full overflow-hidden bg-[var(--surface)] text-[var(--ink)]"
+      className="relative h-[100svh] min-h-[600px] sm:min-h-[640px] w-full overflow-x-clip bg-[var(--surface)] text-[var(--ink)]"
     >
       {/* SessionStorage-guarded masked curtain intro (<0.75s) */}
       <div

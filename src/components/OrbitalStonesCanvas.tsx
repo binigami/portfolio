@@ -287,7 +287,7 @@ export default function OrbitalStonesCanvas({
       if (cancelled || !container) return;
 
       const isMobile = mode === 'mobile';
-      const maxDpr = isMobile ? 1.0 : 1.5;
+      const maxDpr = isMobile ? 1.25 : 1.5;
 
       // Renderer
       let renderer: ThreeNS.WebGLRenderer;
@@ -314,22 +314,33 @@ export default function OrbitalStonesCanvas({
       container.innerHTML = '';
       container.appendChild(canvas);
 
-      // Scene & Camera
+      // Scene & Camera (portrait-aware Z pullback so full 6-stone ring fits on <768px phones)
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(
-        isMobile ? 40 : 42,
+        42,
         Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
         0.1,
         100
       );
-      camera.position.set(0, isMobile ? 0 : 0.25, isMobile ? 4.8 : 11.5);
+      camera.position.set(0, 0.25, 11.5);
 
       const handleResize = () => {
         const w = Math.max(1, container.clientWidth);
         const h = Math.max(1, container.clientHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
         renderer.setSize(w, h, false);
-        camera.aspect = w / h;
+        const aspect = w / h;
+        camera.aspect = aspect;
+        if (aspect < 1) {
+          // Pull portrait camera back so all 6 orbiting stones stay inside 360px-430px phone margins
+          camera.position.set(
+            0,
+            0.35,
+            Math.min(18.5, Math.max(13.2, 11.2 / Math.max(0.46, aspect * 0.94)))
+          );
+        } else {
+          camera.position.set(0, 0.25, 11.5);
+        }
         camera.updateProjectionMatrix();
       };
       handleResize();
@@ -355,9 +366,9 @@ export default function OrbitalStonesCanvas({
       const nebulaTexture = createGlowTexture(THREE, 256, true);
 
       // =====================================================================
-      // 1. DEEP-SPACE 3D TWINKLING STARFIELD (~500 desktop / ~160 mobile)
+      // 1. DEEP-SPACE 3D TWINKLING STARFIELD (~500 desktop / ~200 mobile)
       // =====================================================================
-      const starCount = isMobile ? 160 : 500;
+      const starCount = isMobile ? 200 : 500;
       const starPositions = new Float32Array(starCount * 3);
       const starColors = new Float32Array(starCount * 3);
       const starSizes = new Float32Array(starCount);
@@ -379,8 +390,8 @@ export default function OrbitalStonesCanvas({
       };
 
       for (let i = 0; i < starCount; i++) {
-        const spreadX = isMobile ? 14 : 34;
-        const spreadY = isMobile ? 10 : 22;
+        const spreadX = isMobile ? 24 : 34;
+        const spreadY = isMobile ? 26 : 22;
         const z = -22 + rand() * 23;
         starPositions[i * 3] = (rand() - 0.5) * spreadX;
         starPositions[i * 3 + 1] = (rand() - 0.5) * spreadY;
@@ -412,7 +423,7 @@ export default function OrbitalStonesCanvas({
         blending: THREE.AdditiveBlending,
         uniforms: {
           uTime: { value: 0 },
-          uOpacity: { value: isMobile ? 0.9 : 0 },
+          uOpacity: { value: 0 },
           uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, maxDpr) },
         },
         vertexShader: `
@@ -550,10 +561,8 @@ export default function OrbitalStonesCanvas({
         coreSprite.scale.set(1.25, 1.25, 1);
         group.add(coreSprite);
 
-        if (!isMobile) {
-          group.scale.setScalar(0.0001);
-          group.visible = false;
-        }
+        group.scale.setScalar(0.0001);
+        group.visible = false;
 
         stonesRoot.add(group);
 
@@ -625,33 +634,31 @@ export default function OrbitalStonesCanvas({
         positions: Float32Array;
       }
 
-      const trailRigs: TrailRig[] = !isMobile
-        ? STONE_SPECS.map((spec) => {
-            const positions = new Float32Array(TRAIL_SEGMENTS * 3);
-            const colors = new Float32Array(TRAIL_SEGMENTS * 3);
-            const baseCol = new THREE.Color(spec.haloColor);
-            for (let s = 0; s < TRAIL_SEGMENTS; s++) {
-              const fade = (1 - s / (TRAIL_SEGMENTS - 1)) ** 1.8;
-              colors[s * 3] = baseCol.r * fade;
-              colors[s * 3 + 1] = baseCol.g * fade;
-              colors[s * 3 + 2] = baseCol.b * fade;
-            }
-            const geo = new THREE.BufferGeometry();
-            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            const mat = new THREE.LineBasicMaterial({
-              vertexColors: true,
-              blending: THREE.AdditiveBlending,
-              transparent: true,
-              opacity: 0,
-              depthWrite: false,
-            });
-            const line = new THREE.Line(geo, mat);
-            line.frustumCulled = false;
-            scene.add(line);
-            return { line, geo, mat, positions };
-          })
-        : [];
+      const trailRigs: TrailRig[] = STONE_SPECS.map((spec) => {
+        const positions = new Float32Array(TRAIL_SEGMENTS * 3);
+        const colors = new Float32Array(TRAIL_SEGMENTS * 3);
+        const baseCol = new THREE.Color(spec.haloColor);
+        for (let s = 0; s < TRAIL_SEGMENTS; s++) {
+          const fade = (1 - s / (TRAIL_SEGMENTS - 1)) ** 1.8;
+          colors[s * 3] = baseCol.r * fade;
+          colors[s * 3 + 1] = baseCol.g * fade;
+          colors[s * 3 + 2] = baseCol.b * fade;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const mat = new THREE.LineBasicMaterial({
+          vertexColors: true,
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
+        scene.add(line);
+        return { line, geo, mat, positions };
+      });
 
       // Focal convergence energy core sprite (Phase 4a/4b)
       const mergeCoreMat = new THREE.SpriteMaterial({
@@ -706,10 +713,9 @@ export default function OrbitalStonesCanvas({
         window.addEventListener('pointermove', onPointerMove, { passive: true });
       }
 
-      // Smooth animated state colors & mobile stone transition
+      // Smooth animated state colors
       const activeColorCurrent = new THREE.Color('#FF4D1C');
       const activeColorTarget = new THREE.Color('#FF4D1C');
-      const mobileStoneWeights = STONE_SPECS.map((_, i) => (i === 0 ? 1 : 0));
 
       let elapsed = 0;
       let lastNow = performance.now();
@@ -829,14 +835,15 @@ export default function OrbitalStonesCanvas({
           shockInnerMesh.visible = false;
         }
 
-        // Ring geometry helper for Phases 2, 3, 4a
+        // Ring geometry helper for Phases 2, 3, 4a (portrait-aware radius keeps all 6 stones inside margins)
+        const isPortrait = camera.aspect < 1;
         const ringPosAt = (angle: number, radiusScale: number) => {
-          const rx = 3.65 * radiusScale;
-          const rz = 2.45 * radiusScale;
+          const rx = (isPortrait ? 3.2 : 3.65) * radiusScale;
+          const rz = (isPortrait ? 2.15 : 2.45) * radiusScale;
           const x = Math.sin(angle) * rx;
           const z = Math.cos(angle) * rz;
           // Tilted 3D circular ring: back rises smoothly, front dips gently
-          const y = 0.08 - Math.cos(angle) * 0.68 * radiusScale;
+          const y = (isPortrait ? 0.3 : 0.08) - Math.cos(angle) * 0.68 * radiusScale;
           return { x, y, z };
         };
 
@@ -938,8 +945,13 @@ export default function OrbitalStonesCanvas({
                 ? 0
                 : Math.sin(elapsed * 2.1 + idx * 1.1) * 0.08 * isFrontWeight;
 
-              targetX = sinT * 5.05;
-              targetY = lerp(2.58, 0.72, Math.pow(depthNorm, 0.8)) + hoverBob;
+              targetX = sinT * (isPortrait ? 3.1 : 5.05);
+              targetY =
+                lerp(
+                  isPortrait ? 3.65 : 2.58,
+                  isPortrait ? 1.65 : 0.72,
+                  Math.pow(depthNorm, 0.8)
+                ) + hoverBob;
               targetZ = lerp(0.55, -4.1, depthNorm);
 
               targetScale = lerp(0.96, 0.5, depthNorm);
@@ -1001,66 +1013,6 @@ export default function OrbitalStonesCanvas({
         });
       };
 
-      const updateMobileFrame = (dt: number) => {
-        const reduced = reducedMotionRef.current;
-        const activeId = activeProjectIdRef.current;
-        const activeHex = PROJECT_STONE_COLOR[activeId] ?? '#FF4D1C';
-
-        activeColorTarget.set(activeHex);
-        activeColorCurrent.lerp(activeColorTarget, Math.min(1, dt * 6));
-        rimLightB.color.copy(activeColorCurrent);
-
-        const lightAngle = reduced ? 0.5 : elapsed * 0.72;
-        rimLightA.position.set(Math.cos(lightAngle) * 4.5, 2.2, 3.2);
-        rimLightB.position.set(Math.cos(lightAngle + Math.PI) * 4.5, -1.6, 2.8);
-
-        starMaterial.uniforms.uTime.value = reduced ? 0 : elapsed;
-        starMaterial.uniforms.uOpacity.value = 0.92;
-        if (!reduced) {
-          starField.rotation.y = elapsed * 0.015;
-        }
-
-        nebulaSprites.forEach(({ mat, cfg }) => {
-          if (cfg.tint === 'active') {
-            mat.color.copy(activeColorCurrent);
-          }
-          mat.opacity = cfg.baseOpacity;
-        });
-
-        // Smoothly cross-scale to the active project's stone floating center-stage
-        stoneRigs.forEach((rig, idx) => {
-          const isActive = rig.spec.projectId === activeId;
-          const targetWeight = isActive ? 1 : 0;
-          mobileStoneWeights[idx] +=
-            (targetWeight - mobileStoneWeights[idx]) * Math.min(1, dt * 7.5);
-          const w = mobileStoneWeights[idx];
-
-          if (w < 0.015) {
-            rig.group.visible = false;
-            return;
-          }
-
-          rig.group.visible = true;
-          const bob = reduced ? 0 : Math.sin(elapsed * 2.0) * 0.1;
-          rig.group.position.set(0, bob, (1 - w) * -1.4);
-          rig.group.scale.setScalar(Math.max(0.0001, 1.28 * w));
-
-          if (reduced) {
-            rig.mesh.rotation.set(0.35, 0.65, 0.2);
-          } else {
-            rig.mesh.rotation.x = rig.tumblePhase.x + elapsed * rig.tumbleSpeed.x;
-            rig.mesh.rotation.y = rig.tumblePhase.y + elapsed * rig.tumbleSpeed.y;
-            rig.mesh.rotation.z = rig.tumblePhase.z + elapsed * rig.tumbleSpeed.z;
-          }
-
-          rig.material.opacity = w;
-          rig.material.emissiveIntensity = 1.75;
-          rig.haloMat.opacity = 0.88 * w;
-          rig.haloSprite.scale.set(3.2, 3.2, 1);
-          rig.coreMat.opacity = 0.46 * w;
-        });
-      };
-
       const renderFrame = (now: number) => {
         rafId = 0;
         if (cancelled || !isInView || !isTabVisible) return;
@@ -1071,11 +1023,8 @@ export default function OrbitalStonesCanvas({
           elapsed += dt;
         }
 
-        if (isMobile) {
-          updateMobileFrame(dt);
-        } else {
-          updateDesktopFrame(dt);
-        }
+        // Unified 6-phase cosmic choreography on BOTH desktop & portrait mobile
+        updateDesktopFrame(dt);
 
         renderer.render(scene, camera);
         rafId = window.requestAnimationFrame(renderFrame);

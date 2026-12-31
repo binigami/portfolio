@@ -502,7 +502,7 @@ export default function ArchitectureStackCanvas({
       let prefersReduced = reducedQuery.matches;
       let isMobile = window.innerWidth < 768;
 
-      const getDprCap = () => (isMobile ? 1.0 : 1.5);
+      const getDprCap = () => (isMobile ? 1.25 : 1.5);
 
       let renderer: ThreeNS.WebGLRenderer;
       try {
@@ -870,40 +870,30 @@ export default function ArchitectureStackCanvas({
           elapsed += dt;
         }
 
-        const isCompact = compactRef.current || isMobile;
+        const isStaticCompact = compactRef.current || prefersReduced;
+        const isPortrait = camera.aspect < 1;
         const isDark = themeRef.current === 'dark';
-        const p = isCompact || prefersReduced ? 0.5 : clamp01(progressRef.current);
+        const p = isStaticCompact ? 0.5 : clamp01(progressRef.current);
 
         // Act I [0..0.16]: Tight monolith (gap 0.18)
-        // Act II [0.16..0.82]: Exploded inspection (gap 0.92, +38deg Y rotation)
+        // Act II [0.16..0.82]: Exploded inspection (gap 0.92 desktop / 0.74 portrait, +38deg Y rotation)
         // Act III [0.82..1.00]: Core dive handoff to 04 / WORK
-        const explodeT =
-          isCompact || prefersReduced
-            ? 1
-            : smoothstep(0.14, 0.28, p);
-        const inspectSweepT =
-          isCompact || prefersReduced
-            ? 0.45
-            : smoothstep(0.16, 0.82, p);
-        const diveT =
-          isCompact || prefersReduced
-            ? 0
-            : smoothstep(0.82, 1.0, p);
+        const explodeT = isStaticCompact ? 1 : smoothstep(0.14, 0.28, p);
+        const inspectSweepT = isStaticCompact
+          ? 0.45
+          : smoothstep(0.16, 0.82, p);
+        const diveT = isStaticCompact ? 0 : smoothstep(0.82, 1.0, p);
 
-        // Vertical slab gap: 0.18 -> 0.92 -> 0.34 in dive
-        const baseExplodedGap = isCompact ? 0.82 : 0.92;
-        const gap = lerp(
-          lerp(0.18, baseExplodedGap, explodeT),
-          0.34,
-          diveT
-        );
+        // Vertical slab gap: 0.18 -> exploded -> 0.34 in dive
+        const baseExplodedGap = isPortrait ? 0.74 : 0.92;
+        const gap = lerp(lerp(0.18, baseExplodedGap, explodeT), 0.34, diveT);
 
         // Determine currently focused slab (hover preview overrides scroll layer on desktop)
         const hoverIdx = hoveredLayerRef.current;
         let focusedIdx: number | null = activeLayerRef.current;
         if (hoverIdx !== null) {
           focusedIdx = hoverIdx;
-        } else if (!isCompact && !prefersReduced) {
+        } else if (!isStaticCompact) {
           if (p < 0.16 || p > 0.84) {
             focusedIdx = null;
           }
@@ -914,11 +904,16 @@ export default function ArchitectureStackCanvas({
         pointer.sx += (pointer.tx - pointer.sx) * damp;
         pointer.sy += (pointer.ty - pointer.sy) * damp;
 
-        // Horizontal framing: right/center-right on desktop, centered in Act III dive & mobile
+        // Horizontal/vertical framing:
+        // - Desktop (>=768px): right/center-right -> centered in Act III dive
+        // - Portrait (<768px): centered in upper ~52% above bottom readout card -> dead-center in Act III dive
         const desktopOffsetX = container.clientWidth >= 1024 ? 1.32 : 0.88;
-        const targetRigX = isCompact ? 0 : lerp(desktopOffsetX, 0, diveT);
-        const targetRigY = isCompact ? -0.05 : lerp(-0.08, 0.04, diveT);
+        const targetRigX = isPortrait ? 0 : lerp(desktopOffsetX, 0, diveT);
+        const targetRigY = isPortrait
+          ? lerp(0.92, 0.08, diveT)
+          : lerp(-0.08, 0.04, diveT);
         stackRig.position.set(targetRigX, targetRigY, 0);
+        stackRig.scale.setScalar(isPortrait ? 0.86 : 1.0);
 
         // Isometric 3/4 rotation + 38deg (+0.663 rad) Act II sweep + magnetic cursor tilt
         const idleSpin = prefersReduced ? 0 : Math.sin(elapsed * 0.45) * 0.06;
@@ -929,17 +924,24 @@ export default function ArchitectureStackCanvas({
         stackRig.rotation.x = basePitch + pointer.sy * 0.12;
         stackRig.rotation.z = -pointer.sx * 0.025;
 
-        // Camera pitch & Act III Core Dive zoom
-        const baseCamZ = isCompact ? 7.85 : 7.35;
-        const baseCamY = isCompact ? 2.15 : lerp(2.55, 2.05, explodeT);
+        // Camera pitch & Act III Core Dive zoom (pulls back cleanly for portrait aspect < 1)
+        const portraitCamZ = clamp(
+          8.4 / Math.max(0.46, camera.aspect * 1.15),
+          8.4,
+          11.4
+        );
+        const baseCamZ = isPortrait ? portraitCamZ : 7.35;
+        const baseCamY = isPortrait
+          ? lerp(2.75, 2.35, explodeT)
+          : lerp(2.55, 2.05, explodeT);
         camera.position.set(
           0,
           lerp(baseCamY, 0.85, diveT),
-          lerp(baseCamZ, 4.1, diveT)
+          lerp(baseCamZ, isPortrait ? 5.2 : 4.1, diveT)
         );
         camera.lookAt(
-          isCompact ? 0 : lerp(0.18, 0, diveT),
-          lerp(-0.04, 0, diveT),
+          isPortrait ? 0 : lerp(0.18, 0, diveT),
+          isPortrait ? lerp(0.1, 0, diveT) : lerp(-0.04, 0, diveT),
           0
         );
 

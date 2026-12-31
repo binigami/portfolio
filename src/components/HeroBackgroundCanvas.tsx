@@ -582,14 +582,14 @@ export default function HeroBackgroundCanvas({
       if (e.pointerType === 'touch') {
         if (!inside) return;
         const dist = Math.hypot(x - pointer.lastX, y - pointer.lastY);
-        if (dist > 46) {
+        if (dist > 28) {
           spawnRipple(
             x,
             y,
-            0.85,
+            0.95,
             (x - pointer.lastX) / (dist || 1),
             (y - pointer.lastY) / (dist || 1),
-            0.65
+            0.78
           );
           pointer.lastX = x;
           pointer.lastY = y;
@@ -716,8 +716,31 @@ export default function HeroBackgroundCanvas({
     );
     io.observe(canvas);
 
+    const onTouchMove = (e: TouchEvent) => {
+      if (prefersReduced || e.touches.length === 0) return;
+      const t = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      const x = t.clientX - rect.left;
+      const y = t.clientY - rect.top;
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+      const dist = Math.hypot(x - pointer.lastX, y - pointer.lastY);
+      if (dist > 30) {
+        spawnRipple(
+          x,
+          y,
+          0.92,
+          (x - pointer.lastX) / (dist || 1),
+          (y - pointer.lastY) / (dist || 1),
+          0.76
+        );
+        pointer.lastX = x;
+        pointer.lastY = y;
+      }
+    };
+
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave);
     window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -733,6 +756,7 @@ export default function HeroBackgroundCanvas({
       io.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
