@@ -1,14 +1,30 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { ArrowUpRight, Layers } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { GitHubIcon } from '@/components/Icons';
 import Magnet from '@/components/Magnet';
+import NotchSandboxPreview from '@/components/NotchSandboxPreview';
 import SpotlightCard from '@/components/SpotlightCard';
 import { useTheme } from '@/components/ThemeProvider';
 import { featuredProducts, type Project, statusLabel } from '@/data/portfolio';
 import { ensureGsapRegistered, gsap, useGSAP } from '@/lib/gsap';
+
+const ContinuityStageCanvas = dynamic(
+  () => import('@/components/ContinuityStageCanvas'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full items-center justify-center bg-[#0B0D13]">
+        <span className="font-mono-tabular text-[10px] tracking-[0.18em] uppercase text-[#8A92A6]">
+          LOADING 3D CONTINUITY STAGE…
+        </span>
+      </div>
+    ),
+  }
+);
 
 interface ProductsSectionProps {
   onSelectProject: (project: Project) => void;
@@ -25,7 +41,6 @@ export default function ProductsSection({
 }: ProductsSectionProps) {
   const { theme } = useTheme();
   const sectionRef = useRef<HTMLElement>(null);
-  const schematicLayerRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   useGSAP(
     () => {
@@ -38,7 +53,7 @@ export default function ProductsSection({
       if (reduced) return;
 
       gsap.from(section.querySelectorAll('[data-product-card]'), {
-        y: 30,
+        y: 28,
         opacity: 0,
         duration: 0.68,
         stagger: 0.12,
@@ -52,46 +67,6 @@ export default function ProductsSection({
     },
     { scope: sectionRef }
   );
-
-  // Subtle hover micro-parallax on the framed schematic viewport
-  const handleSchematicMove = useCallback(
-    (idx: number, e: React.MouseEvent<HTMLDivElement>) => {
-      if (
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        return;
-      }
-      const layer = schematicLayerRefs.current[idx];
-      if (!layer) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-
-      gsap.to(layer, {
-        x: nx * -8,
-        y: ny * -5,
-        scale: 1.045,
-        duration: 0.4,
-        ease: 'power2.out',
-        overwrite: 'auto',
-      });
-    },
-    []
-  );
-
-  const handleSchematicLeave = useCallback((idx: number) => {
-    const layer = schematicLayerRefs.current[idx];
-    if (!layer) return;
-    gsap.to(layer, {
-      x: 0,
-      y: 0,
-      scale: 1,
-      duration: 0.55,
-      ease: 'power3.out',
-      overwrite: 'auto',
-    });
-  }, []);
 
   return (
     <section
@@ -130,7 +105,7 @@ export default function ProductsSection({
 
         {/* Equal-Height Interactive Bento Product Showcases */}
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-7">
-          {featuredProducts.map((product, idx) => (
+          {featuredProducts.map((product) => (
             <div
               key={product.id}
               data-product-card
@@ -166,41 +141,38 @@ export default function ProductsSection({
                     </div>
                   </div>
 
-                  {/* Framed Interactive Schematic Viewport Bezel */}
-                  {product.image ? (
-                    <div
-                      onClick={() => onSelectProject(product)}
-                      onMouseMove={(e) => handleSchematicMove(idx, e)}
-                      onMouseLeave={() => handleSchematicLeave(idx)}
-                      data-cursor="VIEW CASE ↗"
-                      className="group/viewport relative overflow-hidden rounded-xl border border-[var(--hairline-strong)] bg-[#0C0E13] cursor-pointer shadow-[0_20px_44px_-24px_rgba(0,0,0,0.45)]"
-                    >
-                      {/* Hardware / Bezel Top Bar */}
-                      <div className="flex items-center justify-between border-b border-[#F4F2EC]/10 bg-[#12151C] px-3.5 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="h-2 w-2 rounded-full bg-[#FF4D1C]" />
-                          <span className="h-2 w-2 rounded-full bg-[#F4F2EC]/22" />
-                          <span className="h-2 w-2 rounded-full bg-[#F4F2EC]/22" />
-                        </div>
-                        <span className="font-mono-tabular text-[10px] tracking-[0.14em] text-[#9AA0B0]">
-                          {viewportPathLabel(product)}
-                        </span>
-                        {product.metric ? (
-                          <span className="font-mono-tabular text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FF4D1C]">
-                            {product.metric.value} {product.metric.label}
-                          </span>
-                        ) : (
-                          <span className="w-4" />
-                        )}
+                  {/* Framed Live Interactive Hardware Viewport Bezel */}
+                  <div className="group/viewport relative overflow-hidden rounded-xl border border-[var(--hairline-strong)] bg-[#0B0D13] shadow-[0_20px_44px_-24px_rgba(0,0,0,0.48)]">
+                    {/* Hardware / Bezel Top Bar */}
+                    <div className="flex items-center justify-between border-b border-[#F4F2EC]/10 bg-[#12151C] px-3.5 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-[#FF4D1C]" />
+                        <span className="h-2 w-2 rounded-full bg-[#F4F2EC]/22" />
+                        <span className="h-2 w-2 rounded-full bg-[#F4F2EC]/22" />
                       </div>
+                      <span className="truncate px-2 font-mono-tabular text-[10px] tracking-[0.14em] text-[#9AA0B0]">
+                        {viewportPathLabel(product)}
+                      </span>
+                      {product.metric ? (
+                        <span className="shrink-0 font-mono-tabular text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FF4D1C]">
+                          {product.metric.value} {product.metric.label}
+                        </span>
+                      ) : (
+                        <span className="w-4" />
+                      )}
+                    </div>
 
-                      {/* Micro-Parallax Diagram Stage */}
-                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0E1016]">
+                    {/* Equal-Height Interactive Stage */}
+                    <div className="relative h-[305px] sm:h-[335px] xl:h-[355px] w-full overflow-hidden bg-[#0B0D13]">
+                      {product.id === 'start-up' ? (
+                        <ContinuityStageCanvas theme={theme} />
+                      ) : product.id === 'notch-site' ? (
+                        <NotchSandboxPreview theme={theme} />
+                      ) : product.image ? (
                         <div
-                          ref={(el) => {
-                            schematicLayerRefs.current[idx] = el;
-                          }}
-                          className="relative h-full w-full will-change-transform"
+                          onClick={() => onSelectProject(product)}
+                          data-cursor="VIEW CASE ↗"
+                          className="relative h-full w-full cursor-pointer"
                         >
                           <Image
                             src={product.image}
@@ -210,37 +182,15 @@ export default function ProductsSection({
                             className="object-cover"
                           />
                         </div>
+                      ) : null}
 
-                        {/* Animated Ember Accent Scan Highlight & Reticle Corners on Hover */}
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover/viewport:opacity-100"
-                        >
-                          <span className="absolute left-3 top-3 h-3.5 w-3.5 border-l-[1.5px] border-t-[1.5px] border-[#FF4D1C]" />
-                          <span className="absolute right-3 top-3 h-3.5 w-3.5 border-r-[1.5px] border-t-[1.5px] border-[#FF4D1C]" />
-                          <span className="absolute bottom-3 left-3 h-3.5 w-3.5 border-b-[1.5px] border-l-[1.5px] border-[#FF4D1C]" />
-                          <span className="absolute bottom-3 right-3 h-3.5 w-3.5 border-b-[1.5px] border-r-[1.5px] border-[#FF4D1C]" />
-
-                          {/* Subtle Ember sheen along top diagram bezel */}
-                          <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FF4D1C]/80 to-transparent" />
-                        </div>
-
-                        {/* Bottom Hover Inspection Telemetry Pill */}
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#0A0B0E]/88 via-[#0A0B0E]/35 to-transparent px-4 py-3 opacity-0 transition-opacity duration-300 group-hover/viewport:opacity-100">
-                          <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[10px] tracking-[0.14em] uppercase text-[#F4F2EC]">
-                            <Layers
-                              className="h-3 w-3 text-[#FF4D1C]"
-                              aria-hidden="true"
-                            />
-                            <span>Architecture Brief</span>
-                          </span>
-                          <span className="font-mono-tabular text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FF4D1C]">
-                            Inspect System ↗
-                          </span>
-                        </div>
-                      </div>
+                      {/* Subtle Ember top-edge sheen on viewport hover */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-gradient-to-r from-transparent via-[#FF4D1C]/80 to-transparent opacity-0 transition-opacity duration-300 group-hover/viewport:opacity-100"
+                      />
                     </div>
-                  ) : null}
+                  </div>
 
                   {/* Editorial Product Description */}
                   <div className="mt-6 space-y-2">
