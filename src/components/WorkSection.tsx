@@ -7,11 +7,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
 } from 'react';
 import Image from 'next/image';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
 import { GitHubIcon } from '@/components/Icons';
 import Magnet from '@/components/Magnet';
+import OrbitalStonesCanvas, {
+  PROJECT_STONE_COLOR,
+  STONE_SPECS,
+} from '@/components/OrbitalStonesCanvas';
 import SpotlightCard from '@/components/SpotlightCard';
 import { useSmoothScroll } from '@/components/SmoothScrollProvider';
 import { useTheme } from '@/components/ThemeProvider';
@@ -43,14 +48,8 @@ const CATEGORIES: Array<'All' | ProjectCategory> = [
   'Infrastructure',
 ];
 
-/** Dynamic per-project ambient orbital aura colors */
-const PROJECT_AURA: Record<string, string> = {
-  'start-up': '#FF4D1C',
-  bharvis: '#38BDF8',
-  'notch-site': '#F59E0B',
-  'asl-vision': '#10B981',
-  'cn-project01': '#818CF8',
-};
+const STONE_BY_PROJECT: Record<string, (typeof STONE_SPECS)[number]> =
+  Object.fromEntries(STONE_SPECS.map((s) => [s.projectId, s]));
 
 const ORBIT_TICKS = Array.from({ length: 72 }, (_, idx) => {
   const deg = idx * 5;
@@ -68,14 +67,40 @@ const ORBIT_TICKS = Array.from({ length: 72 }, (_, idx) => {
   };
 });
 
+/** Cosmic starry-night CSS token overrides so text & cards stay razor-sharp even in Light Mode */
+const COSMIC_DARK_TOKENS = {
+  '--ink': '#F4F2EC',
+  '--ink-secondary': '#B8BDCB',
+  '--ink-muted': '#8E95A8',
+  '--ink-invert': '#0E1015',
+  '--surface': '#020305',
+  '--surface-card': '#10131A',
+  '--surface-elevated': '#141822',
+  '--surface-invert': '#F4F2EC',
+  '--hairline': 'rgba(244, 242, 236, 0.14)',
+  '--hairline-subtle': 'rgba(244, 242, 236, 0.08)',
+  '--hairline-strong': 'rgba(244, 242, 236, 0.25)',
+  '--chip-bg': '#0C0F16',
+} as CSSProperties;
+
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp01((x - e0) / (e1 - e0));
   return t * t * (3 - 2 * t);
 };
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
-type ActPhase = 'stack' | 'orbit' | 'restack';
+type ChoreographyPhase =
+  | 'blackout'
+  | 'arrive'
+  | 'spin'
+  | 'combine'
+  | 'showcase'
+  | 'restack';
+
+const SHOWCASE_START = 0.4;
+const SHOWCASE_END = 0.9;
 
 /** Wraps signed card offset into (-N/2, N/2] for continuous circular 3D ring motion */
 function wrapRingDelta(raw: number, n: number): number {
@@ -119,6 +144,22 @@ function getReducedMotionServerSnapshot() {
   return false;
 }
 
+function subscribeDesktopViewport(cb: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const mq = window.matchMedia('(min-width: 768px)');
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+
+function getDesktopViewportSnapshot(): boolean | null {
+  if (typeof window === 'undefined') return null;
+  return window.matchMedia('(min-width: 768px)').matches;
+}
+
+function getDesktopViewportServerSnapshot(): boolean | null {
+  return null;
+}
+
 export default function WorkSection({ onSelectProject }: WorkSectionProps) {
   const { scrollTo } = useSmoothScroll();
   const { theme, isDark } = useTheme();
@@ -127,18 +168,26 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
     getReducedMotionSnapshot,
     getReducedMotionServerSnapshot
   );
+  const isDesktopViewport = useSyncExternalStore(
+    subscribeDesktopViewport,
+    getDesktopViewportSnapshot,
+    getDesktopViewportServerSnapshot
+  );
 
   const sectionRef = useRef<HTMLElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
+  const archGridRef = useRef<HTMLDivElement>(null);
+  const blackoutRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const ringRigRef = useRef<HTMLDivElement>(null);
   const orbitTrackRef = useRef<SVGSVGElement>(null);
-  const vignetteRef = useRef<HTMLDivElement>(null);
   const auraRef = useRef<HTMLDivElement>(null);
+  const bottomHudRef = useRef<HTMLDivElement>(null);
   const desktopCardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const desktopTiltRefs = useRef<Array<HTMLDivElement | null>>([]);
   const desktopTriggerRef = useRef<ScrollTrigger | null>(null);
   const progressRef = useRef(0);
+  const floatIndexRef = useRef(0);
   const pendingFilterResetRef = useRef(false);
 
   // Mobile 3D coverflow refs
@@ -153,9 +202,10 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
     'All'
   );
   const [activeIndex, setActiveIndex] = useState(0);
-  const [actPhase, setActPhase] = useState<ActPhase>('stack');
+  const [choreoPhase, setChoreoPhase] = useState<ChoreographyPhase>('blackout');
   const [chromeDimmed, setChromeDimmed] = useState(false);
   const [chromeHovered, setChromeHovered] = useState(false);
+  const [cosmicBlackout, setCosmicBlackout] = useState(false);
 
   const filteredProjects = useMemo(
     () =>
@@ -165,13 +215,19 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
     [activeCategory]
   );
 
+  const visibleProjectIds = useMemo(
+    () => filteredProjects.map((p) => p.id),
+    [filteredProjects]
+  );
+
   const projectCount = filteredProjects.length;
   const safeActiveIndex = Math.min(activeIndex, Math.max(0, projectCount - 1));
   const activeProject = filteredProjects[safeActiveIndex] ?? filteredProjects[0];
-  const activeAuraColor =
-    (activeProject ? PROJECT_AURA[activeProject.id] : undefined) ?? '#FF4D1C';
+  const activeProjectId = activeProject?.id ?? 'start-up';
+  const activeAuraColor = PROJECT_STONE_COLOR[activeProjectId] ?? '#FF4D1C';
+  const activeStone = STONE_BY_PROJECT[activeProjectId];
 
-  // Deterministic masked character-rise entrance for "ENGINEERED SYSTEMS" — zero frozen scramble glyphs
+  // Deterministic masked character-rise entrance for "ENGINEERED SYSTEMS"
   useGSAP(
     () => {
       ensureGsapRegistered();
@@ -205,99 +261,132 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
   );
 
   /**
-   * Pure DOM 3-act 3D orbital transform engine (zero React state mutations inside):
-   * - Act I   (0.00 -> 0.18): Tight Wallet Stack -> lift & tilt onto -14deg orbital plane,
-   *                           pull back (scale ~0.78), fan out & spin ~120deg around the glowing
-   *                           circular orbit, then dive smoothly into Card 01.
-   * - Act II  (0.18 -> 0.84): Zoomed 1-by-1 tilted 3D orbital showcase (front 0deg sharp,
-   *                           left/right peeks ±34deg @ 0.45 opacity, back silhouettes curving
-   *                           upward on the tilted track @ 0.14 opacity & 2.5px blur).
-   * - Act III (0.84 -> 1.00): Brief pull-back + rapid spin-shut back into Wallet stack,
-   *                           fade out spotlight takeover, glide upward into 05 / PRODUCTS.
+   * Pure DOM 6-phase 3D orbital transform engine (zero React state mutations inside):
+   * - Phase 1 (0.00 -> 0.07): Starry Night Blackout shift (#020305), hide arch grid, hide cards
+   * - Phase 2 (0.07 -> 0.22): 6 3D Infinity Stones enter sequentially into tilted ring (cards hidden)
+   * - Phase 3 (0.22 -> 0.32): Full 360deg stone circle spin + orbital trails (cards hidden)
+   * - Phase 4 (0.32 -> 0.40): Stones combine -> radial shockwave burst -> 6 cards blast onto orbit into Card 01
+   * - Phase 5 (0.40 -> 0.90): Zoomed 1-by-1 tilted 3D orbital project showcase synced with 6 orbiting stones
+   * - Phase 6 (0.90 -> 1.00): Spin cards shut into Google Wallet stack, fade starry night back to active theme
    */
   const applyDesktopTransforms = useCallback(
     (
       p: number,
       overrideFloatIndex?: number
-    ): { phase: ActPhase; nearestIdx: number; dimChrome: boolean } => {
+    ): {
+      phase: ChoreographyPhase;
+      nearestIdx: number;
+      dimChrome: boolean;
+      inBlackout: boolean;
+    } => {
       const stage = stageRef.current;
       const rig = ringRigRef.current;
       const trackSvg = orbitTrackRef.current;
-      const vignette = vignetteRef.current;
+      const blackoutEl = blackoutRef.current;
+      const archGrid = archGridRef.current;
       const aura = auraRef.current;
+      const bottomHud = bottomHudRef.current;
       const n = filteredProjects.length;
       if (!stage || n === 0) {
-        return { phase: 'stack', nearestIdx: 0, dimChrome: false };
+        return {
+          phase: 'blackout',
+          nearestIdx: 0,
+          dimChrome: false,
+          inBlackout: false,
+        };
       }
 
       const isStaticOverride = overrideFloatIndex !== undefined;
       const stageW = stage.clientWidth || 1280;
-      const cardW = Math.min(stageW * 0.58, 760);
-      const ringRadiusX = Math.min(stageW * 0.52, cardW * 0.96);
+      const cardW = Math.min(stageW * 0.56, 740);
+      const ringRadiusX = Math.min(stageW * 0.5, cardW * 0.95);
 
-      // Envelopes across [0, 1]
-      const fanIn = isStaticOverride ? 1 : smoothstep(0.02, 0.125, p);
-      const collapseOut = isStaticOverride ? 0 : smoothstep(0.86, 0.965, p);
-      const ringOpen = fanIn * (1 - collapseOut);
-
-      // Stage spotlight takeover envelope
-      const takeover = isStaticOverride
+      // Blackout envelope: enters immediately on scroll into section (0.00 -> 0.07), lifts cleanly on exit (0.92 -> 1.00)
+      const blackout = isStaticOverride
         ? 1
-        : smoothstep(0.015, 0.14, p) * (1 - smoothstep(0.86, 0.975, p));
+        : smoothstep(0.0, 0.068, p) * (1 - smoothstep(0.92, 0.995, p));
 
-      // Camera overview pull-back bells (Act I spin-out + Act III spin-shut)
-      const introOverview = isStaticOverride
-        ? 0
-        : smoothstep(0.025, 0.09, p) * (1 - smoothstep(0.115, 0.185, p));
+      // Phase 4b card emergence from radial shockwave (0.36 -> 0.40)
+      const emergeT = isStaticOverride
+        ? 1
+        : easeOutCubic(clamp01((p - 0.36) / 0.04));
+      const cardsVisible = isStaticOverride || p >= 0.36;
+
+      // Phase 6 spin-shut restack into Google Wallet stack (0.90 -> 0.975)
+      const collapseOut = isStaticOverride ? 0 : smoothstep(0.9, 0.972, p);
+      const ringOpen = 1 - collapseOut;
+
+      // Camera overview & exit lift
       const outroOverview = isStaticOverride
         ? 0
-        : smoothstep(0.835, 0.885, p) * (1 - smoothstep(0.905, 0.965, p));
-
+        : smoothstep(0.895, 0.935, p) * (1 - smoothstep(0.95, 0.985, p));
       const rigScale =
-        lerp(1, 0.78, introOverview) * lerp(1, 0.84, outroOverview);
-      const rigZ = -introOverview * 150 - outroOverview * 100;
-      const rigRotateX = -introOverview * 14 - outroOverview * 11;
-      const exitLiftY = isStaticOverride ? 0 : -smoothstep(0.95, 1.0, p) * 32;
+        lerp(0.86, 1.0, emergeT) * lerp(1, 0.85, outroOverview);
+      const rigZ = (1 - emergeT) * -220 - outroOverview * 110;
+      const rigRotateX = (1 - emergeT) * -10 - outroOverview * 11;
+      const exitLiftY = isStaticOverride ? 0 : -smoothstep(0.96, 1.0, p) * 34;
 
-      // Extra ~120deg spin-out in Act I & rapid spin-shut in Act III
-      const introSpinRad = isStaticOverride
-        ? 0
-        : (1 - smoothstep(0.03, 0.18, p)) * fanIn * ((Math.PI * 2) / 3);
+      // Spin-shut angular momentum in Phase 6
       const outroSpinRad = isStaticOverride
         ? 0
-        : smoothstep(0.84, 0.955, p) *
-          (1 - smoothstep(0.95, 0.985, p)) *
-          -(Math.PI * 0.58);
+        : smoothstep(0.9, 0.97, p) *
+          (1 - smoothstep(0.965, 0.99, p)) *
+          -(Math.PI * 0.62);
 
-      const ringT = clamp01((p - 0.18) / (0.84 - 0.18));
+      // Phase 5 float index [0 .. n-1]
+      const ringT = clamp01(
+        (p - SHOWCASE_START) / (SHOWCASE_END - SHOWCASE_START)
+      );
       const floatIdx = isStaticOverride
         ? overrideFloatIndex
         : stepFloatIndex(ringT, n);
+      floatIndexRef.current = floatIdx;
 
-      const phase: ActPhase = isStaticOverride
-        ? 'orbit'
-        : p < 0.17
-          ? 'stack'
-          : p > 0.845
-            ? 'restack'
-            : 'orbit';
+      const phase: ChoreographyPhase = isStaticOverride
+        ? 'showcase'
+        : p < 0.07
+          ? 'blackout'
+          : p < 0.22
+            ? 'arrive'
+            : p < 0.32
+              ? 'spin'
+              : p < 0.4
+                ? 'combine'
+                : p < 0.9
+                  ? 'showcase'
+                  : 'restack';
 
-      const dimChrome = !isStaticOverride && p >= 0.15 && p <= 0.85;
+      const dimChrome = !isStaticOverride && p >= 0.025 && p <= 0.92;
+      const inBlackout = isStaticOverride || blackout > 0.32;
       const nearestIdx = Math.max(0, Math.min(n - 1, Math.round(floatIdx)));
-      const isClosingStack = p > 0.5;
 
-      // Update stage vignette & per-project aura smoothly
-      if (vignette) {
-        gsap.set(vignette, { opacity: takeover });
+      // Update starry blackout & architectural grid visibility
+      if (blackoutEl) {
+        gsap.set(blackoutEl, { opacity: blackout });
+      }
+      if (archGrid) {
+        gsap.set(archGrid, { opacity: 0.45 * (1 - blackout) });
       }
       if (aura) {
+        const auraEnv = isStaticOverride
+          ? 0.95
+          : blackout * lerp(0.52, 1.0, emergeT);
         gsap.set(aura, {
-          opacity: takeover,
-          scale: lerp(0.86, 1.06, ringOpen),
+          opacity: auraEnv,
+          scale: lerp(0.84, 1.06, emergeT * ringOpen),
         });
       }
 
-      // Apply camera pull-back & tilt to the 3D ring rig
+      // Bottom HUD appears cleanly once cards materialize (Phase 4b -> Phase 5)
+      if (bottomHud) {
+        const hudAlpha = isStaticOverride
+          ? 1
+          : smoothstep(0.375, 0.408, p) * (1 - smoothstep(0.905, 0.955, p));
+        gsap.set(bottomHud, { opacity: hudAlpha });
+        bottomHud.style.pointerEvents = hudAlpha > 0.35 ? 'auto' : 'none';
+      }
+
+      // Apply camera rig transform
       if (rig) {
         gsap.set(rig, {
           scale: rigScale,
@@ -308,39 +397,60 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         });
       }
 
-      // Sync visible 3D tilted elliptical orbital track rotation with scroll angle
+      // Sync visible 3D tilted elliptical orbital track with scroll angle
       if (trackSvg) {
         const orbitDeg =
-          -(n > 1 ? (floatIdx / n) * 360 : 0) +
-          ((introSpinRad + outroSpinRad) * 180) / Math.PI;
+          -(n > 1 ? (floatIdx / n) * 360 : 0) + (outroSpinRad * 180) / Math.PI;
+        const trackAlpha = isStaticOverride
+          ? 0.85
+          : smoothstep(0.368, 0.405, p) * ringOpen * blackout;
         gsap.set(trackSvg, {
-          rotateX: lerp(78, 72, ringOpen),
+          rotateX: lerp(78, 72, emergeT * ringOpen),
           rotateZ: orbitDeg,
-          scale: lerp(0.76, 1.0, ringOpen),
-          opacity: takeover * (0.28 + 0.72 * ringOpen),
+          scale: lerp(0.45, 1.0, emergeT) * lerp(0.76, 1.0, ringOpen),
+          opacity: trackAlpha,
           force3D: true,
         });
       }
 
-      // Position every project card along Wallet Stack <-> Tilted 3D Orbital Ring
+      // Position every project card along Blast-In -> Tilted 3D Orbital Ring -> Wallet Stack
       for (let i = 0; i < n; i++) {
         const el = desktopCardRefs.current[i];
         if (!el) continue;
 
-        // Pose A: Google Wallet Stack (tight layered header strips)
-        const stackRank = isClosingStack ? n - 1 - i : i;
+        // Completely hidden during Phases 1-3 so ONLY starry sky & 3D stones own the screen
+        if (!cardsVisible) {
+          gsap.set(el, {
+            x: 0,
+            y: 26,
+            z: -240,
+            rotateX: 0,
+            rotateY: 0,
+            scale: 0.16,
+            opacity: 0,
+            zIndex: 1,
+            force3D: true,
+          });
+          el.style.filter = '';
+          el.style.pointerEvents = 'none';
+          continue;
+        }
+
+        // Pose A (Phase 6 exit): Tight Google Wallet Stack
+        const stackRank = n - 1 - i;
         const stackX = 0;
-        const stackY = -stackRank * 24 + (n > 1 ? (n - 1) * 9 : 0);
-        const stackZ = -stackRank * 42;
-        const stackScale = Math.max(0.78, 1 - stackRank * 0.044);
-        const stackRotateX = stackRank * 1.5;
+        const stackY = -stackRank * 22 + (n > 1 ? (n - 1) * 8 : 0);
+        const stackZ = -stackRank * 40;
+        const stackScale = Math.max(0.78, 1 - stackRank * 0.042);
+        const stackRotateX = stackRank * 1.4;
         const stackRotateY = 0;
-        const stackOpacity = Math.max(0.42, 1 - stackRank * 0.12);
+        const stackOpacity = Math.max(0.4, 1 - stackRank * 0.11);
         const stackZIndex = 45 - stackRank * 5;
 
-        // Pose B: Tilted 3D Circular Orbit
+        // Pose B (Phase 5): Tilted 3D Circular Orbit
+        // Front card sits slightly lower (+28px) so its active 3D stone hovers clearly above its upper rim
         let ringX = 0;
-        let ringY = 14;
+        let ringY = 28;
         let ringZ = 0;
         let ringRotateX = 0;
         let ringRotateY = 0;
@@ -352,18 +462,17 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
         if (n > 1) {
           const delta = wrapRingDelta(i - floatIdx, n);
-          const rawTheta =
-            (delta / n) * Math.PI * 2 + introSpinRad + outroSpinRad;
+          const rawTheta = (delta / n) * Math.PI * 2 + outroSpinRad;
           const theta = wrapRadians(rawTheta);
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
-          const depthNorm = (1 - cosT) * 0.5; // 0 front -> 0.345 adjacent -> 0.905 back
+          const depthNorm = (1 - cosT) * 0.5;
 
           if (n === 2) {
             const side = Math.sin(delta * Math.PI * 0.5);
             const absD = Math.min(1, Math.abs(delta));
             ringX = side * ringRadiusX * 0.9;
-            ringY = lerp(14, -34, absD);
+            ringY = lerp(28, -28, absD);
             ringZ = -absD * 240;
             ringRotateY = -side * 34;
             ringRotateX = absD * 5;
@@ -372,15 +481,12 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
             ringZIndex = Math.round((1 - absD) * 50);
           } else {
             ringX = sinT * ringRadiusX;
-            // Tilted orbital elliptical arc: back cards rise clearly upward as they recede in Z
-            ringY = lerp(18, -112, Math.pow(depthNorm, 0.92)) * (1 + introOverview * 0.22);
+            ringY = lerp(28, -104, Math.pow(depthNorm, 0.92));
             ringZ = -depthNorm * 650;
-            // Exact ±34deg on adjacent peeks (|sin(72deg)| = 0.951) and 0deg on active front card
             ringRotateY = -sinT * 35.8;
             ringRotateX = depthNorm * 8.5;
             ringScale = 1 - depthNorm * 0.42;
 
-            // Piecewise opacity: front = 1.0 -> adjacent (±1, d≈0.345) = 0.45 -> back (d>0.65) = 0.14
             if (depthNorm <= 0.36) {
               ringOpacity = lerp(1, 0.45, depthNorm / 0.36);
             } else {
@@ -391,30 +497,29 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
               );
             }
 
-            // During dramatic Act I spin-out overview, keep orbiting cards clearly legible
-            if (introOverview > 0.05) {
-              ringOpacity = Math.max(
-                ringOpacity,
-                lerp(0.24, 0.76, (1 - depthNorm * 0.65) * introOverview)
-              );
-            }
-
-            // Back-of-ring silhouettes get soft blur & pointer-events: none to kill ghost-text clutter
+            // Back-of-ring silhouettes get soft blur & pointer-events: none to eliminate ghost-text clutter
             const backBlurFactor = smoothstep(0.46, 0.76, depthNorm);
-            ringBlur = backBlurFactor * 2.5 * (1 - introOverview * 0.75);
-            isBackSilhouette = depthNorm > 0.56 && introOverview < 0.3;
+            ringBlur = backBlurFactor * 2.5;
+            isBackSilhouette = depthNorm > 0.56;
             ringZIndex = Math.round((1 - depthNorm) * 50);
           }
         }
 
-        const x = lerp(stackX, ringX, ringOpen);
-        const y = lerp(stackY, ringY, ringOpen);
-        const z = lerp(stackZ, ringZ, ringOpen);
-        const rotateX = lerp(stackRotateX, ringRotateX, ringOpen);
-        const rotateY = lerp(stackRotateY, ringRotateY, ringOpen);
-        const scale = lerp(stackScale, ringScale, ringOpen);
-        const opacity = lerp(stackOpacity, ringOpacity, ringOpen);
-        const blurPx = ringOpen * ringBlur;
+        // Phase 4b radial blast-out from center -> Phase 5 orbit -> Phase 6 stack
+        const blastX = lerp(0, ringX, emergeT);
+        const blastY = lerp(10, ringY, emergeT);
+        const blastZ = lerp(-260, ringZ, emergeT);
+        const blastScale = lerp(0.18, ringScale, emergeT);
+        const blastOpacity = ringOpacity * clamp01(emergeT * 1.25);
+
+        const x = lerp(stackX, blastX, ringOpen);
+        const y = lerp(stackY, blastY, ringOpen);
+        const z = lerp(stackZ, blastZ, ringOpen);
+        const rotateX = lerp(stackRotateX, ringRotateX * emergeT, ringOpen);
+        const rotateY = lerp(stackRotateY, ringRotateY * emergeT, ringOpen);
+        const scale = lerp(stackScale, blastScale, ringOpen);
+        const opacity = lerp(stackOpacity, blastOpacity, ringOpen);
+        const blurPx = ringOpen * emergeT * ringBlur;
         const zIndex = ringOpen < 0.32 ? stackZIndex : ringZIndex;
 
         gsap.set(el, {
@@ -431,10 +536,12 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
         el.style.filter = blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : '';
         el.style.pointerEvents =
-          ringOpen > 0.45 && isBackSilhouette ? 'none' : 'auto';
+          emergeT < 0.75 || (ringOpen > 0.45 && isBackSilhouette)
+            ? 'none'
+            : 'auto';
 
-        // Reset inner cursor 3D tilt whenever card is not active focal center
-        if (i !== nearestIdx || ringOpen < 0.7 || introOverview > 0.25) {
+        // Reset inner cursor tilt whenever card is not active focal center
+        if (i !== nearestIdx || ringOpen < 0.7 || emergeT < 0.95) {
           const tiltEl = desktopTiltRefs.current[i];
           if (tiltEl) {
             gsap.to(tiltEl, {
@@ -448,12 +555,12 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         }
       }
 
-      return { phase, nearestIdx, dimChrome };
+      return { phase, nearestIdx, dimChrome, inBlackout };
     },
     [filteredProjects.length]
   );
 
-  // Navigate to a specific project index on Desktop (scrolls ScrollTrigger smoothly)
+  // Navigate to a specific project index on Desktop (scrolls ScrollTrigger smoothly into Phase 5)
   const navigateDesktopTo = useCallback(
     (targetIdx: number) => {
       const n = filteredProjects.length;
@@ -462,21 +569,22 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
       if (reducedMotion || !desktopTriggerRef.current) {
         setActiveIndex(wrapped);
-        setActPhase('orbit');
-        applyDesktopTransforms(0.5, wrapped);
+        setChoreoPhase('showcase');
+        applyDesktopTransforms(0.55, wrapped);
         return;
       }
 
       const st = desktopTriggerRef.current;
       const ringFraction = n > 1 ? wrapped / (n - 1) : 0;
-      const targetProgress = 0.18 + ringFraction * (0.84 - 0.18);
+      const targetProgress =
+        SHOWCASE_START + ringFraction * (SHOWCASE_END - SHOWCASE_START);
       const targetY = st.start + (st.end - st.start) * targetProgress;
       scrollTo(targetY, 0);
     },
     [filteredProjects.length, reducedMotion, applyDesktopTransforms, scrollTo]
   );
 
-  // Desktop Pinned 3-Act ScrollTrigger Setup (>=768px, scrub: 0.75)
+  // Desktop Pinned 6-Phase ScrollTrigger Setup (>=768px, scrub: 0.75, generous +=560% scroll height)
   useEffect(() => {
     ensureGsapRegistered();
     const section = sectionRef.current;
@@ -493,30 +601,36 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
       if (reducedMotion) {
         desktopTriggerRef.current = null;
-        applyDesktopTransforms(0.5, 0);
-        const onResize = () => applyDesktopTransforms(0.5, 0);
+        progressRef.current = 0.55;
+        applyDesktopTransforms(0.55, 0);
+        const onResize = () =>
+          applyDesktopTransforms(0.55, floatIndexRef.current);
         window.addEventListener('resize', onResize, { passive: true });
         return () => {
           window.removeEventListener('resize', onResize);
         };
       }
 
+      progressRef.current = 0;
       applyDesktopTransforms(0);
 
       const proxy = { p: 0 };
-      const scrollDistancePct = n > 1 ? Math.max(260, n * 96) : 140;
+      const scrollDistancePct =
+        n >= 6 ? 560 : n > 1 ? Math.max(400, 260 + n * 52) : 280;
 
       const tween = gsap.to(proxy, {
         p: 1,
         ease: 'none',
         onUpdate: () => {
           progressRef.current = proxy.p;
-          const { phase, nearestIdx, dimChrome } = applyDesktopTransforms(
-            proxy.p
-          );
-          setActPhase((prev) => (prev === phase ? prev : phase));
+          const { phase, nearestIdx, dimChrome, inBlackout } =
+            applyDesktopTransforms(proxy.p);
+          setChoreoPhase((prev) => (prev === phase ? prev : phase));
           setActiveIndex((prev) => (prev === nearestIdx ? prev : nearestIdx));
           setChromeDimmed((prev) => (prev === dimChrome ? prev : dimChrome));
+          setCosmicBlackout((prev) =>
+            prev === inBlackout ? prev : inBlackout
+          );
         },
         scrollTrigger: {
           trigger: section,
@@ -537,7 +651,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         if (pendingFilterResetRef.current && desktopTriggerRef.current) {
           pendingFilterResetRef.current = false;
           const st = desktopTriggerRef.current;
-          const landingP = n > 1 ? 0.2 : 0.45;
+          const landingP = SHOWCASE_START + 0.015;
           const targetY = st.start + (st.end - st.start) * landingP;
           scrollTo(targetY, 0);
         } else {
@@ -578,6 +692,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
       const floatIdx =
         clamp01(-trackX / Math.max(1, (n - 1) * step)) * Math.max(0, n - 1);
+      floatIndexRef.current = floatIdx;
       const nearest = Math.max(0, Math.min(n - 1, Math.round(-trackX / step)));
 
       for (let i = 0; i < n; i++) {
@@ -784,7 +899,8 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
     idx: number,
     e: React.MouseEvent<HTMLDivElement>
   ) => {
-    if (reducedMotion || idx !== safeActiveIndex || actPhase !== 'orbit') return;
+    if (reducedMotion || idx !== safeActiveIndex || choreoPhase !== 'showcase')
+      return;
     const tiltEl = desktopTiltRefs.current[idx];
     if (!tiltEl) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -813,63 +929,84 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
   };
 
   const phaseLabel =
-    actPhase === 'stack'
-      ? 'ACT I · ORBITAL SPIN-OUT'
-      : actPhase === 'restack'
-        ? 'ACT III · SPIN-SHUT RESTACK'
-        : 'ACT II · 3D ORBIT';
+    choreoPhase === 'blackout'
+      ? 'PHASE I · DEEP SPACE VOID'
+      : choreoPhase === 'arrive'
+        ? 'PHASE II · SIX STONES EMERGE'
+        : choreoPhase === 'spin'
+          ? 'PHASE III · 360° COSMIC ORBIT'
+          : choreoPhase === 'combine'
+            ? 'PHASE IV · CONVERGENCE'
+            : choreoPhase === 'restack'
+              ? 'PHASE VI · RESTACK & EXIT'
+              : 'PHASE V · ORBITAL SHOWCASE';
 
+  // Header dims gently to opacity 0.16 during starry cinema & orbit, restoring to 1.0 on hover/focus
   const headerOpacityClass =
-    chromeDimmed && !chromeHovered ? 'md:opacity-25' : 'md:opacity-100';
+    chromeDimmed && !chromeHovered ? 'md:opacity-[0.16]' : 'md:opacity-100';
+
+  const isCosmicSurface =
+    isDesktopViewport === false || cosmicBlackout || reducedMotion;
+  const effectiveCardTheme: 'dark' | 'light' = isCosmicSurface ? 'dark' : theme;
 
   return (
     <section
       id="work"
       ref={sectionRef}
-      data-theme-surface={theme}
-      className="relative w-full scroll-mt-20 bg-[var(--surface)] text-[var(--ink)] border-t border-[var(--hairline)] overflow-x-clip md:h-[100svh] md:min-h-[690px] md:overflow-hidden"
+      data-theme-surface={effectiveCardTheme}
+      style={isCosmicSurface ? COSMIC_DARK_TOKENS : undefined}
+      className="relative w-full scroll-mt-20 bg-[#020305] md:bg-[var(--surface)] text-[var(--ink)] border-t border-[var(--hairline)] overflow-x-clip transition-colors duration-500 md:h-[100svh] md:min-h-[690px] md:overflow-hidden"
     >
-      {/* Subtle base architectural grid (sits underneath the cinematic spotlight takeover) */}
+      {/* Subtle base architectural grid (fades to 0 during pitch-black starry night takeover) */}
       <div
+        ref={archGridRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 bg-arch-grid opacity-45"
+        className="pointer-events-none absolute inset-0 z-0 hidden md:block bg-arch-grid opacity-45 will-change-[opacity]"
       />
 
-      {/* CINEMATIC STAGE TAKEOVER LAYER: Deep Radial Spotlight Vignette (Desktop) */}
+      {/* PHASE 1 PITCH-BLACK STARRY NIGHT BLACKOUT LAYER (Overrides even Light Mode cleanly) */}
       <div
-        ref={vignetteRef}
+        ref={blackoutRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 hidden md:block opacity-0 will-change-[opacity]"
-        style={{
-          background: isDark
-            ? 'radial-gradient(ellipse 68% 60% at 50% 53%, rgba(16, 19, 27, 0.14) 0%, rgba(5, 6, 9, 0.72) 58%, rgba(2, 3, 5, 0.96) 100%)'
-            : 'radial-gradient(ellipse 68% 60% at 50% 53%, rgba(250, 248, 243, 0.35) 0%, rgba(226, 221, 211, 0.42) 60%, rgba(14, 16, 21, 0.22) 100%)',
-        }}
+        className="pointer-events-none absolute inset-0 z-[1] hidden md:block bg-[#020305] opacity-0 will-change-[opacity]"
       />
 
-      {/* DYNAMIC PER-PROJECT AMBIENT AURA (Smooth crossfade behind focal card on Desktop & Mobile) */}
+      {/* DYNAMIC PER-PROJECT COSMIC NEBULA SPOTLIGHT (Desktop & Mobile) */}
       <div
         ref={auraRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center md:opacity-0"
+        className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center md:opacity-0 will-change-[opacity,transform]"
       >
         <div
-          className="h-[520px] w-[min(86vw,920px)] rounded-full blur-[90px] transition-[background-color,opacity] duration-700 ease-out"
+          className="h-[540px] w-[min(90vw,980px)] rounded-full blur-[110px] transition-[background-color,opacity] duration-700 ease-out"
           style={{
             backgroundColor: activeAuraColor,
-            opacity: isDark ? 0.19 : 0.16,
+            opacity: 0.16,
           }}
         />
       </div>
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] flex-col justify-between px-5 py-20 sm:px-10 md:pt-22 md:pb-6">
-        {/* TOP CHROME: Deterministic Heading + Category Filter Pills (dims to 0.25 in active orbit, restores on hover) */}
+      {/* DEDICATED DESKTOP THREE.JS WEBGL LAYER: 500 Stars + Nebula + 6 Infinity Stones + Trails + Shockwave */}
+      {isDesktopViewport === true ? (
+        <OrbitalStonesCanvas
+          mode="desktop"
+          progressRef={progressRef}
+          floatIndexRef={floatIndexRef}
+          activeProjectId={activeProjectId}
+          visibleProjectIds={visibleProjectIds}
+          reducedMotion={reducedMotion}
+          className="absolute inset-0 z-[2] hidden md:block"
+        />
+      ) : null}
+
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] flex-col justify-between px-5 py-20 sm:px-10 md:pt-20 md:pb-6">
+        {/* TOP CHROME: Deterministic Heading + Category Filter Pills (dims to 0.16, restores on hover) */}
         <div
           onMouseEnter={() => setChromeHovered(true)}
           onMouseLeave={() => setChromeHovered(false)}
           onFocus={() => setChromeHovered(true)}
           onBlur={() => setChromeHovered(false)}
-          className={`flex flex-col gap-4 border-b border-[var(--hairline)] pb-4 transition-opacity duration-500 ease-out lg:flex-row lg:items-end lg:justify-between ${headerOpacityClass}`}
+          className={`flex flex-col gap-4 border-b border-[var(--hairline)] pb-3.5 transition-opacity duration-500 ease-out lg:flex-row lg:items-end lg:justify-between ${headerOpacityClass}`}
         >
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5 font-mono-tabular text-[11px] tracking-[0.18em] uppercase text-[var(--ink-muted)]">
@@ -878,7 +1015,8 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
               <span>ENGINEERED SYSTEMS</span>
               <span className="opacity-35">·</span>
               <span>
-                0{projectCount} {projectCount === 1 ? 'SYSTEM' : 'SYSTEMS'}
+                {String(projectCount).padStart(2, '0')}{' '}
+                {projectCount === 1 ? 'SYSTEM' : 'SYSTEMS'}
               </span>
               <span className="hidden md:inline opacity-35">·</span>
               <span
@@ -950,7 +1088,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
             <svg
               ref={orbitTrackRef}
               viewBox="0 0 1000 1000"
-              className="h-[min(86vw,1060px)] w-[min(86vw,1060px)] translate-y-12 will-change-transform opacity-0"
+              className="h-[min(86vw,1060px)] w-[min(86vw,1060px)] translate-y-14 will-change-transform opacity-0"
               style={{ transformStyle: 'preserve-3d' }}
             >
               <defs>
@@ -979,14 +1117,13 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                 </linearGradient>
               </defs>
 
-              {/* Concentric thin orbital guide rings */}
               <circle
                 cx="500"
                 cy="500"
                 r="448"
                 fill="none"
-                stroke="var(--ink)"
-                strokeOpacity={isDark ? 0.16 : 0.18}
+                stroke="#F4F2EC"
+                strokeOpacity={0.14}
                 strokeWidth="1.2"
               />
               <circle
@@ -994,8 +1131,8 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                 cy="500"
                 r="406"
                 fill="none"
-                stroke="var(--ink)"
-                strokeOpacity={isDark ? 0.1 : 0.12}
+                stroke="#F4F2EC"
+                strokeOpacity={0.09}
                 strokeWidth="1"
                 strokeDasharray="4 10"
               />
@@ -1004,12 +1141,11 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                 cy="500"
                 r="312"
                 fill="none"
-                stroke="var(--ink)"
-                strokeOpacity={isDark ? 0.06 : 0.08}
+                stroke="#F4F2EC"
+                strokeOpacity={0.05}
                 strokeWidth="1"
               />
 
-              {/* Soft glowing active rim arc that orbits with the ring */}
               <path
                 d="M 240 866 A 448 448 0 0 0 760 866"
                 fill="none"
@@ -1021,12 +1157,11 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                 d="M 278 134 A 448 448 0 0 1 722 134"
                 fill="none"
                 stroke={activeAuraColor}
-                strokeOpacity="0.26"
+                strokeOpacity="0.28"
                 strokeWidth="2"
                 strokeLinecap="round"
               />
 
-              {/* 72 calibrated orbital degree ticks */}
               {ORBIT_TICKS.map((t) => (
                 <line
                   key={t.deg}
@@ -1034,21 +1169,15 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                   y1={t.y1}
                   x2={t.x2}
                   y2={t.y2}
-                  stroke={t.isMajor ? activeAuraColor : 'var(--ink)'}
-                  strokeOpacity={
-                    t.isMajor
-                      ? 0.58
-                      : isDark
-                        ? 0.16
-                        : 0.2
-                  }
+                  stroke={t.isMajor ? activeAuraColor : '#F4F2EC'}
+                  strokeOpacity={t.isMajor ? 0.58 : 0.14}
                   strokeWidth={t.isMajor ? 1.8 : 1}
                 />
               ))}
             </svg>
           </div>
 
-          {/* 3D Orbital Camera Rig (handles Act I pull-back/dive & Act III spin-shut pull-back) */}
+          {/* 3D Orbital Camera Rig */}
           <div
             ref={ringRigRef}
             className="relative flex h-[min(56vh,460px)] w-full items-center justify-center will-change-transform"
@@ -1060,8 +1189,8 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
               const isLeftPeek = delta < 0 && Math.abs(delta) <= 1.2;
               const isRightPeek = delta > 0 && Math.abs(delta) <= 1.2;
               const isPeek =
-                (isLeftPeek || isRightPeek) && actPhase === 'orbit';
-              const cardAura = PROJECT_AURA[project.id] ?? '#FF4D1C';
+                (isLeftPeek || isRightPeek) && choreoPhase === 'showcase';
+              const cardAura = PROJECT_STONE_COLOR[project.id] ?? '#FF4D1C';
 
               const cardCursor = isActive
                 ? 'VIEW CASE ↗'
@@ -1072,7 +1201,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                     : undefined;
 
               const handleCardClick = () => {
-                if (isActive || actPhase !== 'orbit') {
+                if (isActive || choreoPhase !== 'showcase') {
                   onSelectProject(project);
                 } else {
                   navigateDesktopTo(idx);
@@ -1095,14 +1224,16 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                     }
                   }}
                   role="button"
-                  tabIndex={isActive || isPeek ? 0 : -1}
+                  tabIndex={
+                    choreoPhase === 'showcase' && (isActive || isPeek) ? 0 : -1
+                  }
                   aria-label={
                     isActive
                       ? `Open ${project.title} case study`
                       : `Focus ${project.title}`
                   }
                   data-cursor={cardCursor}
-                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(58vw,760px)] h-[min(54vh,444px)] will-change-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF4D1C]"
+                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(56vw,740px)] h-[min(52vh,432px)] opacity-0 pointer-events-none will-change-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF4D1C]"
                   style={{ transformStyle: 'preserve-3d' }}
                 >
                   {/* Inner 3D cursor-tilt wrapper (isolated from orbital ScrollTrigger transforms) */}
@@ -1114,20 +1245,20 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                     style={{ transformStyle: 'preserve-3d' }}
                   >
                     <SpotlightCard
-                      theme={theme}
+                      theme={effectiveCardTheme}
                       spotlightColor={cardAura}
                       intensity={isActive ? 0.16 : 0.05}
-                      borderGlow={isActive ? 0.88 : 0.22}
+                      borderGlow={isActive ? 0.9 : 0.24}
                       spotlightSize={400}
                       shape="circle"
                       className={`group flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl transition-shadow duration-300 ${
-                        isDark
-                          ? 'shadow-[0_38px_80px_-24px_rgba(0,0,0,0.92)]'
+                        effectiveCardTheme === 'dark'
+                          ? 'shadow-[0_38px_84px_-22px_rgba(0,0,0,0.95)]'
                           : 'shadow-[0_28px_64px_-24px_rgba(14,16,21,0.24)]'
                       }`}
                     >
                       {/* Google Wallet / Editorial Pass Top Header Strip */}
-                      <div className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] bg-[var(--surface-elevated)]/90 px-5 py-3">
+                      <div className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] bg-[var(--surface-elevated)]/92 px-5 py-3">
                         <div className="flex items-center gap-3 font-mono-tabular text-[11px] tracking-[0.16em] uppercase">
                           <span
                             className="inline-flex items-center gap-2 font-semibold"
@@ -1159,11 +1290,11 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                       </div>
 
                       {/* Card Body: Editorial Split (Left Specs + Right Interactive Schematic) */}
-                      <div className="grid flex-1 grid-cols-12 items-center gap-5 px-6 py-5 lg:px-7">
+                      <div className="grid flex-1 grid-cols-12 items-center gap-5 px-6 py-4 lg:px-7">
                         {/* Left Details */}
                         <div className="col-span-6 flex h-full flex-col justify-between gap-3">
                           <div className="space-y-2">
-                            <h3 className="font-display text-3xl lg:text-[2.65rem] uppercase leading-[0.93] text-[var(--ink)] transition-colors group-hover:text-[#FF4D1C]">
+                            <h3 className="font-display text-3xl lg:text-[2.55rem] uppercase leading-[0.93] text-[var(--ink)] transition-colors group-hover:text-[#FF4D1C]">
                               {project.title}
                             </h3>
                             <p className="text-xs lg:text-sm font-medium text-[var(--ink-muted)]">
@@ -1287,8 +1418,11 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
           </div>
         </div>
 
-        {/* DESKTOP BOTTOM CONTROL HUD: 01 / 05 Readout + Stepper + Prev/Next */}
-        <div className="hidden md:flex items-center justify-between gap-4 border-t border-[var(--hairline)] pt-3.5">
+        {/* DESKTOP BOTTOM CONTROL HUD: 01 / 06 Readout + Stone Name + Stepper + Prev/Next */}
+        <div
+          ref={bottomHudRef}
+          className="hidden md:flex items-center justify-between gap-4 border-t border-[var(--hairline)] pt-3.5 opacity-0 pointer-events-none will-change-[opacity]"
+        >
           <div className="flex items-center gap-3 font-mono-tabular text-[11px] tracking-[0.16em] uppercase">
             <span
               className="font-semibold transition-colors duration-500"
@@ -1304,6 +1438,17 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
             <span className="text-[var(--ink)] font-medium">
               {activeProject?.title}
             </span>
+            {activeStone ? (
+              <>
+                <span className="hidden lg:inline opacity-25">·</span>
+                <span
+                  className="hidden lg:inline text-[10px] opacity-85 transition-colors duration-500"
+                  style={{ color: activeAuraColor }}
+                >
+                  {activeStone.label}
+                </span>
+              </>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-2">
@@ -1321,8 +1466,8 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                     width: isCurrent ? '2.25rem' : '0.625rem',
                     backgroundColor: isCurrent
                       ? activeAuraColor
-                      : isDark
-                        ? 'rgba(244,242,236,0.22)'
+                      : isDark || isCosmicSurface
+                        ? 'rgba(244,242,236,0.24)'
                         : 'rgba(14,16,21,0.22)',
                   }}
                 />
@@ -1359,14 +1504,41 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         </div>
 
         {/* ====================================================================
-            MOBILE EXPERIENCE (<768px): Touch-First 60fps 3D Coverflow Deck +
-            Subtle Orbital Halo & Per-Project Aura (Zero Heavy Pinning)
+            MOBILE EXPERIENCE (<768px): Dark Starry Backdrop + Active 3D Tumbling
+            Stone Beacon Above Touch-First 60fps Draggable + Inertia Coverflow
            ==================================================================== */}
-        <div ref={mobileWrapRef} className="relative mt-8 md:hidden">
+        <div ref={mobileWrapRef} className="relative mt-6 md:hidden">
+          {/* Active Project Tumbling 3D Stone Stage (160 stars, DPR 1.0, smooth native scroll) */}
+          <div className="relative -mx-5 mb-2 h-[176px] overflow-hidden">
+            {isDesktopViewport === false ? (
+              <OrbitalStonesCanvas
+                mode="mobile"
+                progressRef={progressRef}
+                floatIndexRef={floatIndexRef}
+                activeProjectId={activeProjectId}
+                visibleProjectIds={visibleProjectIds}
+                reducedMotion={reducedMotion}
+                className="absolute inset-0"
+              />
+            ) : null}
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#020305]/70 px-3 py-1 font-mono-tabular text-[10px] tracking-[0.16em] uppercase backdrop-blur-sm transition-colors duration-500"
+                style={{ color: activeAuraColor }}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: activeAuraColor }}
+                />
+                <span>{activeStone?.label ?? 'Orbital Stone'}</span>
+              </span>
+            </div>
+          </div>
+
           {/* Subtle tilted orbital halo behind mobile coverflow */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[220px] w-[118vw] rounded-[999px] border transition-colors duration-500"
+            className="pointer-events-none absolute left-1/2 top-[62%] h-[210px] w-[118vw] rounded-[999px] border transition-colors duration-500"
             style={{
               transform: 'translate(-50%, -44%) rotateX(74deg)',
               borderColor: activeAuraColor,
@@ -1398,7 +1570,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
             >
               {filteredProjects.map((project, idx) => {
                 const isActive = idx === safeActiveIndex;
-                const cardAura = PROJECT_AURA[project.id] ?? '#FF4D1C';
+                const cardAura = PROJECT_STONE_COLOR[project.id] ?? '#FF4D1C';
                 return (
                   <div
                     key={`mobile-deck-${project.id}`}
@@ -1502,9 +1674,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                     backgroundColor:
                       idx === safeActiveIndex
                         ? activeAuraColor
-                        : isDark
-                          ? 'rgba(244,242,236,0.25)'
-                          : 'rgba(14,16,21,0.25)',
+                        : 'rgba(244,242,236,0.28)',
                   }}
                 />
               ))}

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <rect width="960" height="600" fill="#101217"/>
+  <g opacity="0.13" stroke="#F4F2EC" stroke-width="1">
+    <path d="M0 100H960M0 200H960M0 300H960M0 400H960M0 500H960"/>
+    <path d="M120 0V600M240 0V600M360 0V600M480 0V600M600 0V600M720 0V600M840 0V600"/>
+  </g>
+  <!-- Reserved System Blueprint Frame -->
+  <rect x="112" y="96" width="736" height="378" rx="14" fill="#14171F" stroke="#F4F2EC" stroke-opacity="0.2" stroke-width="1.5" stroke-dasharray="8 6"/>
+  <!-- Corner Registration Marks -->
+  <path d="M136 144V120H160M824 144V120H800M136 426V450H160M824 426V450H800" stroke="#EF4444" stroke-width="2"/>
+  <!-- Top Status Strip -->
+  <rect x="152" y="132" width="218" height="28" rx="14" fill="#0C0E13" stroke="#EF4444" stroke-opacity="0.7" stroke-width="1.2"/>
+  <circle cx="172" cy="146" r="5" fill="#EF4444"/>
+  <text x="188" y="150" fill="#F4F2EC" font-family="monospace" font-size="11" letter-spacing="1.4">SLOT 06 // COMING SOON</text>
+  <text x="808" y="150" fill="#8C93A4" font-family="monospace" font-size="11" text-anchor="end" letter-spacing="1.2">ARCH SPEC · REV 0.1</text>
+  <!-- Left Module Skeleton -->
+  <rect x="152" y="186" width="204" height="114" rx="10" fill="#0E1015" stroke="#F4F2EC" stroke-opacity="0.16" stroke-width="1.2"/>
+  <text x="254" y="236" fill="#D2D5DD" font-family="monospace" font-size="11" text-anchor="middle">LOCAL-FIRST CORE</text>
+  <text x="254" y="260" fill="#6E7485" font-family="monospace" font-size="10" text-anchor="middle">PROTOTYPING</text>
+  <rect x="152" y="318" width="204" height="114" rx="10" fill="#0E1015" stroke="#F4F2EC" stroke-opacity="0.16" stroke-width="1.2"/>
+  <text x="254" y="368" fill="#D2D5DD" font-family="monospace" font-size="11" text-anchor="middle">PROTOCOL LAYER</text>
+  <text x="254" y="392" fill="#6E7485" font-family="monospace" font-size="10" text-anchor="middle">SPEC PENDING</text>
+  <!-- Center Wireframe Crystal / Core Node -->
+  <circle cx="480" cy="308" r="88" stroke="#EF4444" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="5 6"/>
+  <circle cx="480" cy="308" r="56" fill="#181217" stroke="#EF4444" stroke-opacity="0.78" stroke-width="1.6"/>
+  <polygon points="480,266 516,294 504,342 456,342 444,294" fill="#EF4444" fill-opacity="0.14" stroke="#EF4444" stroke-width="1.8"/>
+  <path d="M480 266L480 342M444 294L516 294" stroke="#EF4444" stroke-opacity="0.45" stroke-width="1.2"/>
+  <!-- Right Module Skeleton -->
+  <rect x="604" y="186" width="204" height="114" rx="10" fill="#0E1015" stroke="#EF4444" stroke-opacity="0.42" stroke-width="1.2"/>
+  <text x="706" y="236" fill="#F4F2EC" font-family="monospace" font-size="11" text-anchor="middle">SYSTEM SURFACE</text>
+  <text x="706" y="260" fill="#EF4444" font-family="monospace" font-size="10" text-anchor="middle">IN DEVELOPMENT</text>
+  <rect x="604" y="318" width="204" height="114" rx="10" fill="#0E1015" stroke="#F4F2EC" stroke-opacity="0.16" stroke-width="1.2"/>
+  <text x="706" y="368" fill="#D2D5DD" font-family="monospace" font-size="11" text-anchor="middle">RUNTIME BRIDGE</text>
+  <text x="706" y="392" fill="#6E7485" font-family="monospace" font-size="10" text-anchor="middle">RESERVED NODE</text>
+  <!-- Signal Traces -->
+  <path d="M356 243H400L424 276M356 375H400L424 340M604 243H560L536 276M604 375H560L536 340" stroke="#EF4444" stroke-opacity="0.65" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <!-- Bottom Footer Telemetry -->
+  <text x="112" y="534" fill="#6E7485" font-family="monospace" font-size="12" letter-spacing="2">06 // PROJECT 06 — NEXT LOCAL-FIRST SYSTEM · ARCHITECTURE IN PROGRESS</text>
+</svg>

@@ -193,25 +193,44 @@ export default function CaseStudyDrawer({
             </p>
           </div>
 
-          {/* Architecture Highlights */}
+          {/* Architecture Highlights (or Coming Soon Brief for in-development placeholder) */}
           <div className="space-y-3">
             <div className="flex items-center gap-2 font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
-              <Layers className="h-3.5 w-3.5 text-[#FF4D1C]" aria-hidden="true" />
+              <Layers
+                className="h-3.5 w-3.5"
+                style={{ color: project.accentColor ?? '#FF4D1C' }}
+                aria-hidden="true"
+              />
               <span>ARCHITECTURE HIGHLIGHTS</span>
             </div>
-            <ul className="space-y-2.5">
-              {project.architectureHighlights.map((highlight, idx) => (
-                <li
-                  key={highlight}
-                  className="flex items-start gap-3 rounded-xl border border-[var(--hairline-subtle)] bg-[var(--surface-card)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)]"
-                >
-                  <span className="font-mono-tabular text-[11px] text-[#FF4D1C] pt-0.5 shrink-0">
-                    0{idx + 1}
-                  </span>
-                  <span>{highlight}</span>
-                </li>
-              ))}
-            </ul>
+            {project.status === 'Coming Soon' ||
+            project.architectureHighlights.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-card)] p-5 space-y-2">
+                <div className="inline-flex items-center gap-2 font-mono-tabular text-[11px] font-semibold tracking-[0.15em] uppercase text-[#EF4444]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+                  <span>Architecture Brief Coming Soon</span>
+                </div>
+                <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  This slot is reserved for the next shipped local-first build.
+                  Full system topology, transport contracts, and repository links
+                  will be published here once active prototyping wraps.
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-2.5">
+                {project.architectureHighlights.map((highlight, idx) => (
+                  <li
+                    key={highlight}
+                    className="flex items-start gap-3 rounded-xl border border-[var(--hairline-subtle)] bg-[var(--surface-card)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)]"
+                  >
+                    <span className="font-mono-tabular text-[11px] text-[#FF4D1C] pt-0.5 shrink-0">
+                      0{idx + 1}
+                    </span>
+                    <span>{highlight}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Tech Stack */}

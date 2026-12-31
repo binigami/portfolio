@@ -5,7 +5,12 @@ export type ProjectCategory =
   | 'Computer Vision'
   | 'Infrastructure';
 
-export type ProjectStatus = 'Flagship' | 'Live' | '1st Place' | 'Open Source';
+export type ProjectStatus =
+  | 'Flagship'
+  | 'Live'
+  | '1st Place'
+  | 'Open Source'
+  | 'Coming Soon';
 
 export interface Project {
   id: string;
@@ -99,7 +104,7 @@ export const navItems: NavItem[] = [
     index: '04',
     label: 'Work',
     href: '#work',
-    note: 'Five engineered systems across desktop, AI, vision, web, and Linux.',
+    note: 'Six engineered systems across desktop, AI, vision, web, and Linux.',
   },
   {
     index: '05',
@@ -317,15 +322,36 @@ export const projects: Project[] = [
     ],
     stack: ['Ubuntu Server', 'Nginx', 'TLS', 'Docker Compose', 'UFW'],
     image: '/projects/cn-project01.svg',
-    accentColor: '#FF4D1C',
+    accentColor: '#A855F7',
     featuredInShowcase: false,
     metric: { value: '03', label: 'Isolated tiers' },
+  },
+  // TODO: Replace placeholder with real 6th project
+  {
+    id: 'project-06',
+    index: '06',
+    title: 'PROJECT 06',
+    subtitle: 'Next System — In Development',
+    category: 'Product',
+    status: 'Coming Soon',
+    year: 2026,
+    summary:
+      'Upcoming local-first engineering build currently in active architecture & prototyping. Reserved slot for the next shipped system.',
+    architectureHighlights: [],
+    stack: ['In Progress', 'Systems', 'Local-First'],
+    githubUrl: undefined,
+    liveUrl: undefined,
+    image: '/projects/project-06.svg',
+    accentColor: '#EF4444',
+    featuredInShowcase: false,
+    metric: { value: 'WIP', label: 'Active prototyping' },
   },
 ];
 
 export const featuredProducts = projects.filter((project) => project.featuredInShowcase);
 
 export function statusLabel(project: Project): string {
+  if (project.status === 'Coming Soon') return 'COMING SOON';
   if (project.status === '1st Place') return 'XR HACKATHON 3.0 — 1ST PLACE';
   if (project.liveUrl) return 'LIVE';
   if (project.status === 'Flagship') return 'FLAGSHIP BUILD';
