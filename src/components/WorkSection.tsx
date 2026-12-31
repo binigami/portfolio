@@ -27,7 +27,6 @@ import {
   statusLabel,
 } from '@/data/portfolio';
 import {
-  Draggable,
   ensureGsapRegistered,
   gsap,
   ScrollTrigger,
@@ -190,14 +189,6 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
   const floatIndexRef = useRef(0);
   const pendingFilterResetRef = useRef(false);
 
-  // Mobile 3D coverflow refs
-  const mobileWrapRef = useRef<HTMLDivElement>(null);
-  const deckViewportRef = useRef<HTMLDivElement>(null);
-  const deckTrackRef = useRef<HTMLDivElement>(null);
-  const mobileCardRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const draggableRef = useRef<Draggable | null>(null);
-  const mobileEntrancePlayedRef = useRef(false);
-
   const [activeCategory, setActiveCategory] = useState<'All' | ProjectCategory>(
     'All'
   );
@@ -298,8 +289,13 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
       const isStaticOverride = overrideFloatIndex !== undefined;
       const stageW = stage.clientWidth || 1280;
-      const cardW = Math.min(stageW * 0.56, 740);
-      const ringRadiusX = Math.min(stageW * 0.5, cardW * 0.95);
+      const isPortrait = stageW < 768;
+      const cardW = isPortrait
+        ? Math.min(stageW * 0.88, 380)
+        : Math.min(stageW * 0.56, 740);
+      const ringRadiusX = isPortrait
+        ? Math.max(stageW * 0.62, cardW * 0.72)
+        : Math.min(stageW * 0.5, cardW * 0.95);
 
       // Blackout envelope: enters immediately on scroll into section (0.00 -> 0.07), lifts cleanly on exit (0.92 -> 1.00)
       const blackout = isStaticOverride
@@ -448,9 +444,10 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         const stackZIndex = 45 - stackRank * 5;
 
         // Pose B (Phase 5): Tilted 3D Circular Orbit
-        // Front card sits slightly lower (+28px) so its active 3D stone hovers clearly above its upper rim
+        // Front card sits slightly lower (+28px desktop / +42px portrait) so its active 3D stone hovers clearly above its upper rim
+        const frontY = isPortrait ? 42 : 28;
         let ringX = 0;
-        let ringY = 28;
+        let ringY = frontY;
         let ringZ = 0;
         let ringRotateX = 0;
         let ringRotateY = 0;
@@ -472,20 +469,20 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
             const side = Math.sin(delta * Math.PI * 0.5);
             const absD = Math.min(1, Math.abs(delta));
             ringX = side * ringRadiusX * 0.9;
-            ringY = lerp(28, -28, absD);
+            ringY = lerp(frontY, -28, absD);
             ringZ = -absD * 240;
-            ringRotateY = -side * 34;
+            ringRotateY = -side * (isPortrait ? 26 : 34);
             ringRotateX = absD * 5;
             ringScale = 1 - absD * 0.16;
             ringOpacity = lerp(1, 0.45, absD);
             ringZIndex = Math.round((1 - absD) * 50);
           } else {
             ringX = sinT * ringRadiusX;
-            ringY = lerp(28, -104, Math.pow(depthNorm, 0.92));
-            ringZ = -depthNorm * 650;
-            ringRotateY = -sinT * 35.8;
+            ringY = lerp(frontY, isPortrait ? -54 : -104, Math.pow(depthNorm, 0.92));
+            ringZ = -depthNorm * (isPortrait ? 480 : 650);
+            ringRotateY = -sinT * (isPortrait ? 26 : 35.8);
             ringRotateX = depthNorm * 8.5;
-            ringScale = 1 - depthNorm * 0.42;
+            ringScale = 1 - depthNorm * (isPortrait ? 0.34 : 0.42);
 
             if (depthNorm <= 0.36) {
               ringOpacity = lerp(1, 0.45, depthNorm / 0.36);
@@ -584,7 +581,9 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
     [filteredProjects.length, reducedMotion, applyDesktopTransforms, scrollTo]
   );
 
-  // Desktop Pinned 6-Phase ScrollTrigger Setup (>=768px, scrub: 0.75, generous +=560% scroll height)
+  // Unified Pinned 6-Phase ScrollTrigger Setup:
+  // - Desktop (>=768px): Exact original timings (scrub: 0.75, +=560% for 6 projects)
+  // - Mobile (<768px): Full parity pinned 6-phase cosmic sequence (snappier scrub: 0.45, +=360%)
   useEffect(() => {
     ensureGsapRegistered();
     const section = sectionRef.current;
@@ -596,9 +595,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 768px)', () => {
-      const n = filteredProjects.length;
-
+    const setupPinnedOrbit = (scrollDistancePct: number, scrubVal: number) => {
       if (reducedMotion) {
         desktopTriggerRef.current = null;
         progressRef.current = 0.55;
@@ -615,8 +612,6 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
       applyDesktopTransforms(0);
 
       const proxy = { p: 0 };
-      const scrollDistancePct =
-        n >= 6 ? 560 : n > 1 ? Math.max(400, 260 + n * 52) : 280;
 
       const tween = gsap.to(proxy, {
         p: 1,
@@ -637,7 +632,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
           start: 'top top',
           end: () => `+=${scrollDistancePct}%`,
           pin: true,
-          scrub: 0.75,
+          scrub: scrubVal,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           refreshPriority: 4,
@@ -671,7 +666,16 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         tween.kill();
         desktopTriggerRef.current = null;
       };
-    });
+    };
+
+    const n = filteredProjects.length;
+    const desktopDist =
+      n >= 6 ? 560 : n > 1 ? Math.max(400, 260 + n * 52) : 280;
+    const mobileDist =
+      n >= 6 ? 360 : n > 1 ? Math.max(250, 170 + n * 32) : 200;
+
+    mm.add('(min-width: 768px)', () => setupPinnedOrbit(desktopDist, 0.75));
+    mm.add('(max-width: 767px)', () => setupPinnedOrbit(mobileDist, 0.45));
 
     return () => {
       mm.revert();
@@ -683,208 +687,6 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
     applyDesktopTransforms,
     scrollTo,
   ]);
-
-  // Mobile 3D coverflow transform updater
-  const applyMobileCoverflow = useCallback(
-    (trackX: number, step: number): number => {
-      const n = filteredProjects.length;
-      if (n === 0 || step <= 0) return 0;
-
-      const floatIdx =
-        clamp01(-trackX / Math.max(1, (n - 1) * step)) * Math.max(0, n - 1);
-      floatIndexRef.current = floatIdx;
-      const nearest = Math.max(0, Math.min(n - 1, Math.round(-trackX / step)));
-
-      for (let i = 0; i < n; i++) {
-        const card = mobileCardRefs.current[i];
-        if (!card) continue;
-        const delta = i - floatIdx;
-        const clampedD = Math.max(-1.6, Math.min(1.6, delta));
-        const absD = Math.abs(clampedD);
-
-        gsap.set(card, {
-          rotateY: -clampedD * 24,
-          y: -absD * 14,
-          scale: Math.max(0.84, 1 - absD * 0.11),
-          z: -absD * 80,
-          opacity: Math.max(0.45, 1 - absD * 0.38),
-          zIndex: Math.round(30 - absD * 12),
-          force3D: true,
-        });
-      }
-
-      return nearest;
-    },
-    [filteredProjects.length]
-  );
-
-  // Mobile (<768px): Touch-first 60fps Draggable + Inertia 3D Coverflow Deck (zero heavy pinning)
-  useEffect(() => {
-    ensureGsapRegistered();
-    const wrap = mobileWrapRef.current;
-    const viewport = deckViewportRef.current;
-    const track = deckTrackRef.current;
-    if (!wrap || !viewport || !track) return;
-
-    mobileCardRefs.current.length = filteredProjects.length;
-
-    const mm = gsap.matchMedia();
-
-    mm.add('(max-width: 767px)', () => {
-      const n = filteredProjects.length;
-      gsap.set(track, { x: 0 });
-
-      const getSlideStep = () => {
-        const firstCard = mobileCardRefs.current[0];
-        if (!firstCard) return Math.max(260, viewport.clientWidth * 0.78);
-        return firstCard.offsetWidth + 16;
-      };
-
-      const computeBounds = () => ({
-        minX: -Math.max(0, n - 1) * getSlideStep(),
-        maxX: 0,
-      });
-
-      const snapPoints = () => {
-        const step = getSlideStep();
-        return filteredProjects.map((_, i) => -i * step);
-      };
-
-      const syncFromTrackX = (xVal: number) => {
-        const nearest = applyMobileCoverflow(xVal, getSlideStep());
-        setActiveIndex((prev) => (prev === nearest ? prev : nearest));
-      };
-
-      let entranceTrigger: ScrollTrigger | null = null;
-      if (!reducedMotion && !mobileEntrancePlayedRef.current && n > 1) {
-        const cards = mobileCardRefs.current.filter(
-          (c): c is HTMLDivElement => Boolean(c)
-        );
-        const step = getSlideStep();
-        cards.forEach((c, idx) => {
-          gsap.set(c, {
-            x: -idx * step * 0.88,
-            y: -idx * 16,
-            scale: Math.max(0.84, 1 - idx * 0.045),
-            rotateY: 0,
-            opacity: Math.max(0.55, 1 - idx * 0.1),
-            zIndex: 30 - idx * 4,
-          });
-        });
-
-        entranceTrigger = ScrollTrigger.create({
-          trigger: wrap,
-          start: 'top 82%',
-          once: true,
-          onEnter: () => {
-            mobileEntrancePlayedRef.current = true;
-            gsap.to(cards, {
-              x: 0,
-              y: 0,
-              duration: 0.72,
-              stagger: 0.055,
-              ease: 'power3.out',
-              onUpdate: () => applyMobileCoverflow(0, getSlideStep()),
-              onComplete: () => {
-                gsap.set(cards, { clearProps: 'x,y' });
-                applyMobileCoverflow(0, getSlideStep());
-              },
-            });
-          },
-        });
-      } else {
-        applyMobileCoverflow(0, getSlideStep());
-      }
-
-      const instances =
-        n > 1
-          ? Draggable.create(track, {
-              type: 'x',
-              edgeResistance: 0.72,
-              dragClickables: true,
-              allowNativeTouchScrolling: true,
-              inertia: true,
-              bounds: computeBounds(),
-              snap: {
-                x: (endValue: number) => {
-                  const pts = snapPoints();
-                  return pts.reduce((prev, curr) =>
-                    Math.abs(curr - endValue) < Math.abs(prev - endValue)
-                      ? curr
-                      : prev
-                  );
-                },
-              },
-              onDrag() {
-                syncFromTrackX(this.x);
-              },
-              onThrowUpdate() {
-                syncFromTrackX(this.x);
-              },
-              onDragEnd() {
-                syncFromTrackX(this.endX ?? this.x);
-              },
-              onThrowComplete() {
-                syncFromTrackX(this.x);
-              },
-            })
-          : [];
-
-      draggableRef.current = instances[0] ?? null;
-
-      const ro = new ResizeObserver(() => {
-        const bounds = computeBounds();
-        draggableRef.current?.applyBounds(bounds);
-        const curX = Number(gsap.getProperty(track, 'x')) || 0;
-        applyMobileCoverflow(curX, getSlideStep());
-      });
-      ro.observe(viewport);
-
-      return () => {
-        entranceTrigger?.kill();
-        ro.disconnect();
-        instances.forEach((inst) => inst.kill());
-        draggableRef.current = null;
-        gsap.set(track, { clearProps: 'transform' });
-      };
-    });
-
-    return () => {
-      mm.revert();
-    };
-  }, [activeCategory, filteredProjects, reducedMotion, applyMobileCoverflow]);
-
-  const slideMobileTo = useCallback(
-    (targetIdx: number) => {
-      const track = deckTrackRef.current;
-      const viewport = deckViewportRef.current;
-      const n = filteredProjects.length;
-      if (!track || !viewport || n <= 1) return;
-
-      const clamped = Math.max(0, Math.min(n - 1, targetIdx));
-      const firstCard = mobileCardRefs.current[0];
-      const step = firstCard
-        ? firstCard.offsetWidth + 16
-        : viewport.clientWidth * 0.78;
-      const targetX = -clamped * step;
-
-      setActiveIndex(clamped);
-      gsap.to(track, {
-        x: targetX,
-        duration: 0.48,
-        ease: 'power3.out',
-        onUpdate: () => {
-          const curX = Number(gsap.getProperty(track, 'x')) || 0;
-          applyMobileCoverflow(curX, step);
-        },
-        onComplete: () => {
-          draggableRef.current?.update();
-          applyMobileCoverflow(targetX, step);
-        },
-      });
-    },
-    [filteredProjects.length, applyMobileCoverflow]
-  );
 
   // Category filter switch handler (resets cleanly to index 0)
   const handleCategoryChange = (nextCategory: 'All' | ProjectCategory) => {
@@ -943,10 +745,9 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
 
   // Header dims gently to opacity 0.16 during starry cinema & orbit, restoring to 1.0 on hover/focus
   const headerOpacityClass =
-    chromeDimmed && !chromeHovered ? 'md:opacity-[0.16]' : 'md:opacity-100';
+    chromeDimmed && !chromeHovered ? 'opacity-[0.18] md:opacity-[0.16]' : 'opacity-100';
 
-  const isCosmicSurface =
-    isDesktopViewport === false || cosmicBlackout || reducedMotion;
+  const isCosmicSurface = cosmicBlackout || reducedMotion;
   const effectiveCardTheme: 'dark' | 'light' = isCosmicSurface ? 'dark' : theme;
 
   return (
@@ -955,27 +756,27 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
       ref={sectionRef}
       data-theme-surface={effectiveCardTheme}
       style={isCosmicSurface ? COSMIC_DARK_TOKENS : undefined}
-      className="relative w-full scroll-mt-20 bg-[#020305] md:bg-[var(--surface)] text-[var(--ink)] border-t border-[var(--hairline)] overflow-x-clip transition-colors duration-500 md:h-[100svh] md:min-h-[690px] md:overflow-hidden"
+      className="relative h-[100svh] min-h-[600px] md:min-h-[690px] w-full scroll-mt-20 bg-[var(--surface)] text-[var(--ink)] border-t border-[var(--hairline)] overflow-x-clip transition-colors duration-500"
     >
       {/* Subtle base architectural grid (fades to 0 during pitch-black starry night takeover) */}
       <div
         ref={archGridRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 hidden md:block bg-arch-grid opacity-45 will-change-[opacity]"
+        className="pointer-events-none absolute inset-0 z-0 bg-arch-grid opacity-45 will-change-[opacity]"
       />
 
       {/* PHASE 1 PITCH-BLACK STARRY NIGHT BLACKOUT LAYER (Overrides even Light Mode cleanly) */}
       <div
         ref={blackoutRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] hidden md:block bg-[#020305] opacity-0 will-change-[opacity]"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[#020305] opacity-0 will-change-[opacity]"
       />
 
       {/* DYNAMIC PER-PROJECT COSMIC NEBULA SPOTLIGHT (Desktop & Mobile) */}
       <div
         ref={auraRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center md:opacity-0 will-change-[opacity,transform]"
+        className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center opacity-0 will-change-[opacity,transform]"
       >
         <div
           className="h-[540px] w-[min(90vw,980px)] rounded-full blur-[110px] transition-[background-color,opacity] duration-700 ease-out"
@@ -986,20 +787,20 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         />
       </div>
 
-      {/* DEDICATED DESKTOP THREE.JS WEBGL LAYER: 500 Stars + Nebula + 6 Infinity Stones + Trails + Shockwave */}
-      {isDesktopViewport === true ? (
+      {/* UNIFIED THREE.JS WEBGL LAYER: 500 Desktop / 200 Mobile Stars + Nebula + 6 Infinity Stones + Trails + Shockwave */}
+      {isDesktopViewport !== null ? (
         <OrbitalStonesCanvas
-          mode="desktop"
+          mode={isDesktopViewport ? 'desktop' : 'mobile'}
           progressRef={progressRef}
           floatIndexRef={floatIndexRef}
           activeProjectId={activeProjectId}
           visibleProjectIds={visibleProjectIds}
           reducedMotion={reducedMotion}
-          className="absolute inset-0 z-[2] hidden md:block"
+          className="absolute inset-0 z-[2]"
         />
       ) : null}
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] flex-col justify-between px-5 py-20 sm:px-10 md:pt-20 md:pb-6">
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] flex-col justify-between px-4 pt-18 pb-4 sm:px-10 md:pt-20 md:pb-6">
         {/* TOP CHROME: Deterministic Heading + Category Filter Pills (dims to 0.16, restores on hover) */}
         <div
           onMouseEnter={() => setChromeHovered(true)}
@@ -1072,11 +873,11 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
         </div>
 
         {/* ====================================================================
-            DESKTOP STAGE (>=768px): True Tilted 3D Orbital Ring + Rotating Track
+            UNIFIED 3D ORBITAL STAGE (Desktop >=768px & Mobile <768px Parity)
            ==================================================================== */}
         <div
           ref={stageRef}
-          className="relative hidden md:flex flex-1 items-center justify-center w-full"
+          className="relative flex flex-1 items-center justify-center w-full"
           style={{ perspective: '1600px' }}
         >
           {/* VISIBLE 3D ROTATING ELLIPTICAL ORBITAL TRACK (physically rotates with card orbit) */}
@@ -1233,7 +1034,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                       : `Focus ${project.title}`
                   }
                   data-cursor={cardCursor}
-                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(56vw,740px)] h-[min(52vh,432px)] opacity-0 pointer-events-none will-change-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF4D1C]"
+                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-[380px] h-[min(56svh,420px)] md:w-[min(56vw,740px)] md:max-w-none md:h-[min(52vh,432px)] opacity-0 pointer-events-none will-change-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF4D1C]"
                   style={{ transformStyle: 'preserve-3d' }}
                 >
                   {/* Inner 3D cursor-tilt wrapper (isolated from orbital ScrollTrigger transforms) */}
@@ -1289,27 +1090,27 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                         </div>
                       </div>
 
-                      {/* Card Body: Editorial Split (Left Specs + Right Interactive Schematic) */}
-                      <div className="grid flex-1 grid-cols-12 items-center gap-5 px-6 py-4 lg:px-7">
+                      {/* Card Body: Portrait Stacked (<md) -> Editorial 12-Col Split (>=md) */}
+                      <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3 md:grid md:grid-cols-12 md:items-center md:gap-5 md:px-6 md:py-4 lg:px-7 overflow-hidden">
                         {/* Left Details */}
-                        <div className="col-span-6 flex h-full flex-col justify-between gap-3">
-                          <div className="space-y-2">
-                            <h3 className="font-display text-3xl lg:text-[2.55rem] uppercase leading-[0.93] text-[var(--ink)] transition-colors group-hover:text-[#FF4D1C]">
+                        <div className="order-2 md:order-1 md:col-span-6 flex md:h-full flex-col justify-between gap-2 md:gap-3">
+                          <div className="space-y-1 md:space-y-2">
+                            <h3 className="font-display text-2xl sm:text-3xl lg:text-[2.55rem] uppercase leading-[0.93] text-[var(--ink)] transition-colors group-hover:text-[#FF4D1C]">
                               {project.title}
                             </h3>
-                            <p className="text-xs lg:text-sm font-medium text-[var(--ink-muted)]">
+                            <p className="text-[11px] sm:text-xs lg:text-sm font-medium text-[var(--ink-muted)]">
                               {project.subtitle}
                             </p>
-                            <p className="pt-1 text-xs lg:text-[13px] leading-relaxed text-[var(--ink-secondary)] line-clamp-3">
+                            <p className="pt-0.5 md:pt-1 text-[11px] sm:text-xs lg:text-[13px] leading-relaxed text-[var(--ink-secondary)] line-clamp-2 md:line-clamp-3">
                               {project.summary}
                             </p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {project.stack.slice(0, 5).map((tech) => (
+                          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+                            {project.stack.slice(0, 4).map((tech) => (
                               <span
                                 key={tech}
-                                className="rounded-md border border-[var(--hairline)] bg-[var(--chip-bg)] px-2 py-0.5 font-mono-tabular text-[10px] text-[var(--ink-secondary)]"
+                                className="rounded-md border border-[var(--hairline)] bg-[var(--chip-bg)] px-2 py-0.5 font-mono-tabular text-[9.5px] sm:text-[10px] text-[var(--ink-secondary)]"
                               >
                                 {tech}
                               </span>
@@ -1318,14 +1119,14 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                         </div>
 
                         {/* Right Interactive Schematic Viewport */}
-                        <div className="col-span-6 flex h-full flex-col justify-between gap-3">
+                        <div className="order-1 md:order-2 md:col-span-6 flex md:h-full flex-col justify-between gap-2 md:gap-3">
                           {project.image ? (
-                            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--hairline)] bg-[#0C0E13]">
+                            <div className="relative h-[126px] sm:h-[148px] md:h-auto md:aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--hairline)] bg-[#0C0E13]">
                               <Image
                                 src={project.image}
                                 alt={`${project.title} architecture schematic`}
                                 fill
-                                sizes="(max-width: 1280px) 32vw, 380px"
+                                sizes="(max-width: 768px) 84vw, (max-width: 1280px) 32vw, 380px"
                                 className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
                               />
                               <div className="pointer-events-none absolute inset-0 flex items-end justify-between bg-gradient-to-t from-[#0A0B0E]/82 via-transparent to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
@@ -1348,7 +1149,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                           ) : null}
 
                           {project.metric ? (
-                            <div className="flex items-center justify-between rounded-lg border border-[var(--hairline-subtle)] bg-[var(--surface-elevated)]/65 px-3 py-2">
+                            <div className="hidden md:flex items-center justify-between rounded-lg border border-[var(--hairline-subtle)] bg-[var(--surface-elevated)]/65 px-3 py-2">
                               <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
                                 {project.metric.label}
                               </span>
@@ -1418,12 +1219,12 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
           </div>
         </div>
 
-        {/* DESKTOP BOTTOM CONTROL HUD: 01 / 06 Readout + Stone Name + Stepper + Prev/Next */}
+        {/* UNIFIED BOTTOM CONTROL HUD (Desktop & Mobile): 01 / 06 + Stone + Stepper + Prev/Next */}
         <div
           ref={bottomHudRef}
-          className="hidden md:flex items-center justify-between gap-4 border-t border-[var(--hairline)] pt-3.5 opacity-0 pointer-events-none will-change-[opacity]"
+          className="flex items-center justify-between gap-3 border-t border-[var(--hairline)] pt-3 opacity-0 pointer-events-none will-change-[opacity]"
         >
-          <div className="flex items-center gap-3 font-mono-tabular text-[11px] tracking-[0.16em] uppercase">
+          <div className="flex items-center gap-2 sm:gap-3 font-mono-tabular text-[10px] sm:text-[11px] tracking-[0.14em] uppercase min-w-0">
             <span
               className="font-semibold transition-colors duration-500"
               style={{ color: activeAuraColor }}
@@ -1435,7 +1236,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
               {String(projectCount).padStart(2, '0')}
             </span>
             <span className="opacity-25">·</span>
-            <span className="text-[var(--ink)] font-medium">
+            <span className="truncate text-[var(--ink)] font-medium">
               {activeProject?.title}
             </span>
             {activeStone ? (
@@ -1451,7 +1252,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {filteredProjects.map((p, idx) => {
               const isCurrent = idx === safeActiveIndex;
               return (
@@ -1463,7 +1264,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                   data-cursor={p.index}
                   className="h-1.5 rounded-full transition-all duration-300 cursor-pointer"
                   style={{
-                    width: isCurrent ? '2.25rem' : '0.625rem',
+                    width: isCurrent ? '1.75rem' : '0.5rem',
                     backgroundColor: isCurrent
                       ? activeAuraColor
                       : isDark || isCosmicSurface
@@ -1475,7 +1276,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Magnet padding={16} magnetStrength={4} maxOffset={5}>
               <button
                 type="button"
@@ -1483,9 +1284,9 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                 disabled={projectCount <= 1}
                 aria-label="Previous project"
                 data-cursor="PREV"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C] disabled:opacity-30 cursor-pointer"
+                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C] disabled:opacity-30 cursor-pointer"
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               </button>
             </Magnet>
             <Magnet padding={16} magnetStrength={4} maxOffset={5}>
@@ -1495,210 +1296,11 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                 disabled={projectCount <= 1}
                 aria-label="Next project"
                 data-cursor="NEXT"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C] disabled:opacity-30 cursor-pointer"
+                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)]/90 text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C] disabled:opacity-30 cursor-pointer"
               >
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               </button>
             </Magnet>
-          </div>
-        </div>
-
-        {/* ====================================================================
-            MOBILE EXPERIENCE (<768px): Dark Starry Backdrop + Active 3D Tumbling
-            Stone Beacon Above Touch-First 60fps Draggable + Inertia Coverflow
-           ==================================================================== */}
-        <div ref={mobileWrapRef} className="relative mt-6 md:hidden">
-          {/* Active Project Tumbling 3D Stone Stage (160 stars, DPR 1.0, smooth native scroll) */}
-          <div className="relative -mx-5 mb-2 h-[176px] overflow-hidden">
-            {isDesktopViewport === false ? (
-              <OrbitalStonesCanvas
-                mode="mobile"
-                progressRef={progressRef}
-                floatIndexRef={floatIndexRef}
-                activeProjectId={activeProjectId}
-                visibleProjectIds={visibleProjectIds}
-                reducedMotion={reducedMotion}
-                className="absolute inset-0"
-              />
-            ) : null}
-            <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#020305]/70 px-3 py-1 font-mono-tabular text-[10px] tracking-[0.16em] uppercase backdrop-blur-sm transition-colors duration-500"
-                style={{ color: activeAuraColor }}
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: activeAuraColor }}
-                />
-                <span>{activeStone?.label ?? 'Orbital Stone'}</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Subtle tilted orbital halo behind mobile coverflow */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-[62%] h-[210px] w-[118vw] rounded-[999px] border transition-colors duration-500"
-            style={{
-              transform: 'translate(-50%, -44%) rotateX(74deg)',
-              borderColor: activeAuraColor,
-              opacity: 0.28,
-            }}
-          />
-
-          <div className="mb-3 flex items-center justify-between font-mono-tabular text-[10px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
-            <span>3D ORBITAL DECK · SWIPE</span>
-            <span
-              className="font-semibold transition-colors duration-500"
-              style={{ color: activeAuraColor }}
-            >
-              {String(safeActiveIndex + 1).padStart(2, '0')} /{' '}
-              {String(projectCount).padStart(2, '0')}
-            </span>
-          </div>
-
-          <div
-            ref={deckViewportRef}
-            data-cursor="DRAG"
-            className="overflow-hidden -mx-5 py-3"
-            style={{ perspective: '1000px' }}
-          >
-            <div
-              ref={deckTrackRef}
-              className="flex gap-4 w-max px-[max(11vw,calc(50%-166px))] touch-pan-y select-none will-change-transform"
-              style={{ transformStyle: 'preserve-3d' }}
-            >
-              {filteredProjects.map((project, idx) => {
-                const isActive = idx === safeActiveIndex;
-                const cardAura = PROJECT_STONE_COLOR[project.id] ?? '#FF4D1C';
-                return (
-                  <div
-                    key={`mobile-deck-${project.id}`}
-                    ref={(el) => {
-                      mobileCardRefs.current[idx] = el;
-                    }}
-                    onClick={() => {
-                      if (isActive) onSelectProject(project);
-                      else slideMobileTo(idx);
-                    }}
-                    className={`w-[78vw] max-w-[332px] shrink-0 overflow-hidden rounded-2xl border transition-colors duration-300 will-change-transform ${
-                      isActive
-                        ? 'bg-[var(--surface-card)]'
-                        : 'border-[var(--hairline)] bg-[var(--surface-elevated)]'
-                    }`}
-                    style={
-                      isActive
-                        ? {
-                            borderColor: `${cardAura}99`,
-                            boxShadow: `0 24px 48px -24px ${cardAura}55`,
-                          }
-                        : undefined
-                    }
-                  >
-                    <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--surface-elevated)]/85 px-4 py-2.5 font-mono-tabular text-[10px] tracking-[0.15em] uppercase">
-                      <span
-                        className="inline-flex items-center gap-1.5 font-semibold"
-                        style={{ color: cardAura }}
-                      >
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: cardAura }}
-                        />
-                        {project.index} · {project.category}
-                      </span>
-                      <span className="text-[var(--ink-muted)]">
-                        {project.year}
-                      </span>
-                    </div>
-
-                    <div className="p-4">
-                      {project.image ? (
-                        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--hairline)] bg-[#0C0E13]">
-                          <Image
-                            src={project.image}
-                            alt={`${project.title} architecture diagram`}
-                            fill
-                            sizes="320px"
-                            className="object-cover pointer-events-none"
-                          />
-                        </div>
-                      ) : null}
-
-                      <div className="mt-3.5 space-y-1.5">
-                        <h3 className="font-display text-3xl uppercase leading-none text-[var(--ink)]">
-                          {project.title}
-                        </h3>
-                        <p className="text-xs font-medium text-[var(--ink-muted)]">
-                          {project.subtitle}
-                        </p>
-                        <p className="pt-1 text-xs leading-relaxed text-[var(--ink-secondary)] line-clamp-3">
-                          {project.summary}
-                        </p>
-                      </div>
-
-                      <div className="mt-4 flex items-center justify-between border-t border-[var(--hairline)] pt-3">
-                        <span
-                          className="font-mono-tabular text-[10px] tracking-[0.14em] uppercase"
-                          style={{ color: cardAura }}
-                        >
-                          {project.metric
-                            ? `${project.metric.value} ${project.metric.label}`
-                            : statusLabel(project)}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[var(--ink)]">
-                          <span>Case Study</span>
-                          <ArrowUpRight
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              {filteredProjects.map((p, idx) => (
-                <button
-                  key={`mobile-dot-${p.id}`}
-                  type="button"
-                  onClick={() => slideMobileTo(idx)}
-                  aria-label={`Jump to ${p.title}`}
-                  className="h-1.5 rounded-full transition-all"
-                  style={{
-                    width: idx === safeActiveIndex ? '1.75rem' : '0.5rem',
-                    backgroundColor:
-                      idx === safeActiveIndex
-                        ? activeAuraColor
-                        : 'rgba(244,242,236,0.28)',
-                  }}
-                />
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => slideMobileTo(safeActiveIndex - 1)}
-                disabled={safeActiveIndex === 0}
-                aria-label="Previous project"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)] text-[var(--ink)] disabled:opacity-30"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => slideMobileTo(safeActiveIndex + 1)}
-                disabled={safeActiveIndex >= projectCount - 1}
-                aria-label="Next project"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)] text-[var(--ink)] disabled:opacity-30"
-              >
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
           </div>
         </div>
       </div>
