@@ -274,9 +274,70 @@ html.lenis body {
   }
 }
 
+@keyframes holo-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes holo-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes holo-hand-flex {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(-1.5deg);
+  }
+}
+
+@keyframes holo-code-scroll {
+  0% {
+    transform: translateY(0px);
+  }
+  100% {
+    transform: translateY(-34px);
+  }
+}
+
+.animate-holo-dash {
+  animation: holo-dash 1.8s linear infinite;
+}
+
+.animate-holo-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: holo-pulse 2.2s ease-in-out infinite;
+}
+
+.animate-holo-hand {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation: holo-hand-flex 2.8s ease-in-out infinite;
+}
+
+.animate-holo-code {
+  animation: holo-code-scroll 4.5s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
-  .animate-marquee-reverse {
+  .animate-marquee-reverse,
+  .animate-holo-dash,
+  .animate-holo-pulse,
+  .animate-holo-hand,
+  .animate-holo-code {
     animation: none !important;
   }
 }
