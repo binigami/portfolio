@@ -12,6 +12,39 @@ interface NavbarProps {
   activeSection: string;
 }
 
+const SECTION_TINT: Record<string, { accent: string; glow: string; tag: string }> = {
+  '#hero': {
+    accent: '#FF4D1C',
+    glow: 'radial-gradient(ellipse 64% 58% at 72% 48%, rgba(255, 77, 28, 0.16) 0%, transparent 72%)',
+    tag: 'OPENING SURFACE',
+  },
+  '#about': {
+    accent: '#F59E0B',
+    glow: 'radial-gradient(ellipse 64% 58% at 72% 48%, rgba(245, 158, 11, 0.14) 0%, transparent 72%)',
+    tag: 'TELEMETRY DOSSIER',
+  },
+  '#architecture': {
+    accent: '#38BDF8',
+    glow: 'radial-gradient(ellipse 64% 58% at 72% 48%, rgba(56, 189, 248, 0.15) 0%, transparent 72%)',
+    tag: '3D EXPLODED MONOLITH',
+  },
+  '#work': {
+    accent: '#A855F7',
+    glow: 'radial-gradient(ellipse 64% 58% at 72% 48%, rgba(168, 85, 247, 0.16) 0%, transparent 72%)',
+    tag: 'ORBITAL SHOWCASE',
+  },
+  '#products': {
+    accent: '#FF4D1C',
+    glow: 'radial-gradient(ellipse 64% 58% at 72% 48%, rgba(255, 77, 28, 0.18) 0%, transparent 72%)',
+    tag: 'PANORAMIC STAGES',
+  },
+  '#contact': {
+    accent: '#FF6A3D',
+    glow: 'radial-gradient(ellipse 64% 58% at 72% 48%, rgba(255, 106, 61, 0.16) 0%, transparent 72%)',
+    tag: 'DIRECT CHANNELS',
+  },
+};
+
 export default function Navbar({ activeSection }: NavbarProps) {
   const { scrollTo, pause, resume } = useSmoothScroll();
   const { theme, isDark, toggleTheme } = useTheme();
@@ -21,6 +54,8 @@ export default function Navbar({ activeSection }: NavbarProps) {
   const [copied, setCopied] = useState(false);
 
   const overlayRef = useRef<HTMLDivElement>(null);
+  const curtainLeftRef = useRef<HTMLDivElement>(null);
+  const curtainRightRef = useRef<HTMLDivElement>(null);
   const linksWrapRef = useRef<HTMLDivElement>(null);
   const splitInstancesRef = useRef<SplitText[]>([]);
 
@@ -39,7 +74,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
     return () => window.clearInterval(id);
   }, []);
 
-  // Lock body / Lenis scroll while overlay is open + Escape key handler
+  // Lock body / Lenis scroll while curtain overlay is open + Escape key handler
   useEffect(() => {
     if (menuOpen) {
       pause();
@@ -55,11 +90,13 @@ export default function Navbar({ activeSection }: NavbarProps) {
     return undefined;
   }, [menuOpen, pause, resume]);
 
-  // Snappy <320ms overlay choreography with SplitText stagger
+  // Kinetic Split-Curtain Reveal + Oversized Display SplitText Stagger
   useGSAP(
     () => {
       ensureGsapRegistered();
       const overlay = overlayRef.current;
+      const curtainL = curtainLeftRef.current;
+      const curtainR = curtainRightRef.current;
       const linksWrap = linksWrapRef.current;
       if (!overlay || !linksWrap) return;
 
@@ -79,21 +116,41 @@ export default function Navbar({ activeSection }: NavbarProps) {
 
       if (prefersReduced) {
         gsap.set(overlay, { clipPath: 'inset(0% 0% 0% 0%)' });
+        if (curtainL) gsap.set(curtainL, { yPercent: 0 });
+        if (curtainR) gsap.set(curtainR, { yPercent: 0 });
         return;
       }
 
       const tl = gsap.timeline();
+
+      // Split-curtain dual editorial shutter reveal (left drops down, right rises up)
       tl.fromTo(
         overlay,
         { clipPath: 'inset(0% 0% 100% 0%)' },
         {
           clipPath: 'inset(0% 0% 0% 0%)',
-          duration: 0.28,
-          ease: 'power3.out',
-        }
+          duration: 0.32,
+          ease: 'power4.out',
+        },
+        0
       );
 
-      const labelEls = linksWrap.querySelectorAll<HTMLElement>('[data-nav-label]');
+      if (curtainL && curtainR) {
+        tl.fromTo(
+          curtainL,
+          { yPercent: -100 },
+          { yPercent: 0, duration: 0.34, ease: 'power3.out' },
+          0
+        ).fromTo(
+          curtainR,
+          { yPercent: 100 },
+          { yPercent: 0, duration: 0.34, ease: 'power3.out' },
+          0.02
+        );
+      }
+
+      const labelEls =
+        linksWrap.querySelectorAll<HTMLElement>('[data-nav-label]');
       const allChars: HTMLElement[] = [];
       labelEls.forEach((el) => {
         const split = SplitText.create(el, {
@@ -109,20 +166,26 @@ export default function Navbar({ activeSection }: NavbarProps) {
         tl.from(
           allChars,
           {
-            yPercent: 105,
-            duration: 0.26,
-            stagger: { amount: 0.14 },
+            yPercent: 108,
+            duration: 0.3,
+            stagger: { amount: 0.16 },
             ease: 'power3.out',
           },
-          0.08
+          0.1
         );
       }
 
       tl.fromTo(
         overlay.querySelectorAll('[data-nav-meta]'),
-        { y: 12, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.24, stagger: 0.04, ease: 'power2.out' },
-        0.12
+        { y: 14, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.28,
+          stagger: 0.045,
+          ease: 'power2.out',
+        },
+        0.14
       );
 
       return () => {
@@ -133,12 +196,22 @@ export default function Navbar({ activeSection }: NavbarProps) {
     { dependencies: [menuOpen], scope: overlayRef }
   );
 
+  const handleOpenToggle = useCallback(() => {
+    setMenuOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setHoveredHref(`#${activeSection}`);
+      }
+      return next;
+    });
+  }, [activeSection]);
+
   const handleNavigate = useCallback(
     (href: string) => {
       setMenuOpen(false);
       window.setTimeout(() => {
         scrollTo(href, 0);
-      }, 60);
+      }, 70);
     },
     [scrollTo]
   );
@@ -155,6 +228,8 @@ export default function Navbar({ activeSection }: NavbarProps) {
 
   const hoveredItem =
     navItems.find((item) => item.href === hoveredHref) ?? navItems[0];
+  const hoveredTint =
+    SECTION_TINT[hoveredItem.href] ?? SECTION_TINT['#hero'];
 
   const activeNav =
     navItems.find((item) => item.href === `#${activeSection}`) ?? navItems[0];
@@ -206,7 +281,9 @@ export default function Navbar({ activeSection }: NavbarProps) {
               <button
                 type="button"
                 onClick={(e) => toggleTheme(e.currentTarget)}
-                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label={
+                  isDark ? 'Switch to light mode' : 'Switch to dark mode'
+                }
                 aria-pressed={isDark}
                 data-cursor={isDark ? 'LIGHT' : 'DARK'}
                 className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-elevated)] text-[var(--ink)] transition-colors duration-200 hover:border-[#FF4D1C] hover:text-[#FF4D1C] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF4D1C]"
@@ -225,7 +302,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
             <Magnet padding={28} magnetStrength={3.5} maxOffset={9}>
               <button
                 type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
+                onClick={handleOpenToggle}
                 aria-expanded={menuOpen}
                 aria-controls="site-nav-overlay"
                 data-cursor={menuOpen ? 'CLOSE' : 'MENU'}
@@ -243,7 +320,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
         </div>
       </header>
 
-      {/* Full-screen Navigation Overlay (<320ms) */}
+      {/* Kinetic Full-Screen Split-Curtain Editorial Menu */}
       <div
         id="site-nav-overlay"
         ref={overlayRef}
@@ -251,10 +328,36 @@ export default function Navbar({ activeSection }: NavbarProps) {
         aria-modal="true"
         aria-label="Site navigation"
         data-theme-surface={theme}
-        className="fixed inset-0 z-[70] flex flex-col justify-between bg-[var(--surface)] text-[var(--ink)] px-5 py-6 sm:px-10 sm:py-8 opacity-0 pointer-events-none overflow-y-auto"
+        className="fixed inset-0 z-[70] flex flex-col justify-between text-[var(--ink)] px-5 py-6 sm:px-10 sm:py-8 opacity-0 pointer-events-none overflow-y-auto"
       >
-        {/* Top Row */}
-        <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between border-b border-[var(--hairline)] pb-5">
+        {/* Split-Curtain Dual Backdrop Shutters */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-20 grid grid-cols-2 overflow-hidden"
+        >
+          <div
+            ref={curtainLeftRef}
+            className="h-full w-full bg-[var(--surface)] border-r border-[var(--hairline-subtle)] will-change-transform"
+          />
+          <div
+            ref={curtainRightRef}
+            className="h-full w-full bg-[var(--surface)] will-change-transform"
+          />
+        </div>
+
+        {/* Architectural Hairline Grid + Dynamic Per-Section Hover Accent Wash */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10 bg-arch-grid opacity-55"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10 transition-[background] duration-500"
+          style={{ background: hoveredTint.glow }}
+        />
+
+        {/* Top Row: Wordmark + Live PKT Clock + Theme Toggle + Close */}
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-between border-b border-[var(--hairline)] pb-5">
           <div className="flex items-center gap-3">
             <span className="h-2 w-2 rounded-full bg-[#FF4D1C]" />
             <span className="font-sans text-base font-bold tracking-[-0.03em]">
@@ -273,7 +376,9 @@ export default function Navbar({ activeSection }: NavbarProps) {
               <button
                 type="button"
                 onClick={(e) => toggleTheme(e.currentTarget)}
-                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label={
+                  isDark ? 'Switch to light mode' : 'Switch to dark mode'
+                }
                 aria-pressed={isDark}
                 data-cursor={isDark ? 'LIGHT' : 'DARK'}
                 className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-elevated)] text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C] cursor-pointer"
@@ -294,7 +399,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 data-cursor="CLOSE"
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] px-4 py-1.5 font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink)] hover:border-[#FF4D1C] hover:bg-[#FF4D1C] hover:text-[#F4F2EC] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-4 py-1.5 font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink)] hover:border-[#FF4D1C] hover:bg-[#FF4D1C] hover:text-[#F4F2EC] transition-colors cursor-pointer"
               >
                 <span>CLOSE</span>
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -303,8 +408,8 @@ export default function Navbar({ activeSection }: NavbarProps) {
           </div>
         </div>
 
-        {/* Center: Staggered Display Links + Live Hover Preview */}
-        <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 gap-10 py-8 lg:grid-cols-12 lg:items-center">
+        {/* Center: Oversized Kinetic Display Links + Per-Section Chapter Preview */}
+        <div className="relative z-10 mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 gap-10 py-8 lg:grid-cols-12 lg:items-center">
           <nav
             ref={linksWrapRef}
             aria-label="Primary sections"
@@ -312,6 +417,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
           >
             {navItems.map((item) => {
               const isCurrent = `#${activeSection}` === item.href;
+              const isHovered = hoveredHref === item.href;
               return (
                 <a
                   key={item.href}
@@ -323,15 +429,24 @@ export default function Navbar({ activeSection }: NavbarProps) {
                     handleNavigate(item.href);
                   }}
                   data-cursor="JUMP"
-                  className="group flex items-baseline justify-between py-3 sm:py-4 transition-colors"
+                  className="group flex items-center justify-between py-3 sm:py-4 transition-colors"
                 >
-                  <div className="flex items-baseline gap-4 sm:gap-6">
-                    <span className="font-mono-tabular text-xs tracking-[0.14em] text-[#FF4D1C]">
-                      {item.index}
+                  <div className="flex items-baseline gap-4 sm:gap-6 transition-transform duration-300 ease-out group-hover:translate-x-3">
+                    <span className="inline-flex items-center gap-2 font-mono-tabular text-xs tracking-[0.14em] text-[#FF4D1C]">
+                      {isCurrent ? (
+                        <span className="relative flex h-2 w-2">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF4D1C] opacity-75" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#FF4D1C]" />
+                        </span>
+                      ) : (
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--hairline-strong)] transition-colors group-hover:bg-[#FF4D1C]" />
+                      )}
+                      <span>{item.index}</span>
                     </span>
+
                     <span
                       data-nav-label
-                      className={`font-display split-display text-[clamp(2.4rem,6vw,4.9rem)] leading-[0.95] uppercase tracking-[-0.01em] transition-colors duration-200 ${
+                      className={`font-display split-display text-[clamp(2.45rem,6vw,5.1rem)] leading-[0.94] uppercase tracking-[-0.01em] transition-colors duration-200 ${
                         isCurrent
                           ? 'text-[#FF4D1C]'
                           : 'text-[var(--ink)] group-hover:text-[#FF4D1C]'
@@ -340,24 +455,47 @@ export default function Navbar({ activeSection }: NavbarProps) {
                       {item.label}
                     </span>
                   </div>
-                  <ArrowUpRight
-                    className="h-5 w-5 text-[var(--ink-muted)] transition-transform duration-200 group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-[#FF4D1C]"
-                    aria-hidden="true"
-                  />
+
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`hidden sm:inline-block font-mono-tabular text-[10px] tracking-[0.16em] uppercase transition-opacity duration-200 ${
+                        isCurrent || isHovered
+                          ? 'opacity-80 text-[var(--ink-secondary)]'
+                          : 'opacity-0'
+                      }`}
+                    >
+                      {isCurrent ? 'ACTIVE' : 'OPEN'}
+                    </span>
+                    <ArrowUpRight
+                      className="h-5 w-5 text-[var(--ink-muted)] transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-[#FF4D1C]"
+                      aria-hidden="true"
+                    />
+                  </div>
                 </a>
               );
             })}
           </nav>
 
-          {/* Desktop Hover Preview Column */}
+          {/* Desktop Chapter Telemetry Preview Card */}
           <div
             data-nav-meta
-            className="hidden lg:flex lg:col-span-5 flex-col justify-between rounded-2xl border border-[var(--hairline)] bg-[var(--surface-card)] p-7 min-h-[380px]"
+            className="hidden lg:flex lg:col-span-5 flex-col justify-between rounded-2xl border border-[var(--hairline-strong)] bg-[var(--surface-card)]/92 p-7 min-h-[395px] backdrop-blur-md transition-colors duration-300"
           >
             <div className="space-y-4">
               <div className="flex items-center justify-between font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
-                <span>CHAPTER PREVIEW</span>
-                <span className="text-[#FF4D1C]">{hoveredItem.index}</span>
+                <span className="inline-flex items-center gap-2">
+                  <span
+                    className="h-2 w-2 rounded-full transition-colors duration-300"
+                    style={{ backgroundColor: hoveredTint.accent }}
+                  />
+                  <span>{hoveredTint.tag}</span>
+                </span>
+                <span
+                  className="font-semibold transition-colors duration-300"
+                  style={{ color: hoveredTint.accent }}
+                >
+                  {hoveredItem.index}
+                </span>
               </div>
               <h3 className="font-display text-4xl uppercase tracking-[-0.01em] text-[var(--ink)]">
                 {hoveredItem.label}
@@ -378,7 +516,8 @@ export default function Navbar({ activeSection }: NavbarProps) {
                     className="flex items-center justify-between text-xs text-[var(--ink-secondary)]"
                   >
                     <span className="font-mono-tabular text-[var(--ink-muted)]">
-                      {p.index} — <span className="text-[var(--ink)]">{p.title}</span>
+                      {p.index} —{' '}
+                      <span className="text-[var(--ink)]">{p.title}</span>
                     </span>
                     <span className="font-mono-tabular text-[10px] text-[var(--ink-muted)] uppercase">
                       {p.category}
@@ -393,21 +532,32 @@ export default function Navbar({ activeSection }: NavbarProps) {
         {/* Footer Channels */}
         <div
           data-nav-meta
-          className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-5 text-xs"
+          className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-5 text-xs"
         >
-          <button
-            type="button"
-            onClick={handleCopyEmail}
-            data-cursor={copied ? 'COPIED ✓' : 'COPY'}
-            className="inline-flex items-center gap-2 font-mono-tabular text-[var(--ink)] hover:text-[#FF4D1C] transition-colors cursor-pointer"
-          >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-[#FF4D1C]" aria-hidden="true" />
-            ) : (
-              <Copy className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-            )}
-            <span>{copied ? 'Copied email address' : site.email}</span>
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={handleCopyEmail}
+              data-cursor={copied ? 'COPIED ✓' : 'COPY'}
+              className="inline-flex items-center gap-2 font-mono-tabular text-[var(--ink)] hover:text-[#FF4D1C] transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-[#FF4D1C]" aria-hidden="true" />
+              ) : (
+                <Copy
+                  className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                  aria-hidden="true"
+                />
+              )}
+              <span>{copied ? 'Copied email address' : site.email}</span>
+            </button>
+            <span
+              suppressHydrationWarning
+              className="sm:hidden font-mono-tabular text-[10px] text-[var(--ink-muted)]"
+            >
+              {lahoreTime} PKT
+            </span>
+          </div>
 
           <div className="flex items-center gap-5 font-mono-tabular uppercase tracking-[0.12em]">
             <a

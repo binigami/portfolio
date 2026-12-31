@@ -275,7 +275,7 @@ export default function OrbitalStonesCanvas({
 
     let cancelled = false;
     let rafId = 0;
-    let isInView = true;
+    let isInView = false;
     let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
     let cleanupResources: (() => void) | null = null;
 
@@ -1115,8 +1115,6 @@ export default function OrbitalStonesCanvas({
         else stopLoop();
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
-
-      startLoop();
 
       cleanupResources = () => {
         stopLoop();

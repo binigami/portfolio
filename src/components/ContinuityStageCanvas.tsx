@@ -1,10 +1,10 @@
 'use client';
 
 /*
- * Interactive 3D Continuity Stage for Section 05 / PRODUCT SURFACES (Card 01: START-UP).
- * Loads and normalizes laptop.glb + smartphone.glb, connects them with three live 3D
- * transport conduits (WI-FI LAN, BT RFCOMM, USB ADB), and binds ScrollTrigger + cursor
- * inertia / drag-inspect choreography.
+ * Panoramic 3D Continuity Stage for Section 05 / PRODUCT SURFACES (Stage 01: START-UP).
+ * Loads & normalizes laptop.glb + smartphone.glb over a dark glass CAD pedestal with
+ * rotating telemetry rings, connects them via 3 curved 3D transport conduits (WI-FI LAN,
+ * BT RFCOMM, USB ADB), and drives a 3-phase ScrollTrigger choreography + cursor orbit.
  *
  * 3D Model Attributions:
  * - Laptop 3D model by senthil123 (CC-BY-4.0)
@@ -16,46 +16,57 @@ import type * as ThreeNS from 'three';
 import { ensureGsapRegistered, gsap } from '@/lib/gsap';
 
 export type TransportTier = 'wifi' | 'bt' | 'usb';
+type HudMode = TransportTier | 'sync';
 
 interface TransportSpec {
   id: TransportTier;
+  tierNum: string;
   label: string;
-  tag: string;
-  /** Quadratic Bezier control-point vertical lift & Z bow */
+  hudDetail: string;
   arcLift: number;
   arcBowZ: number;
-  /** Packet speed multiplier when selected */
   activeSpeed: number;
   idleSpeed: number;
+  igniteStart: number;
+  igniteEnd: number;
 }
 
 const TRANSPORTS: TransportSpec[] = [
   {
     id: 'wifi',
+    tierNum: 'TIER 01',
     label: 'WI-FI LAN',
-    tag: 'PRIMARY',
-    arcLift: 1.06,
-    arcBowZ: 0.34,
-    activeSpeed: 0.72,
-    idleSpeed: 0.24,
+    hudDetail: 'TIER 01: WI-FI LAN · AES-256-GCM',
+    arcLift: 1.12,
+    arcBowZ: 0.36,
+    activeSpeed: 0.74,
+    idleSpeed: 0.28,
+    igniteStart: 0.3,
+    igniteEnd: 0.42,
   },
   {
     id: 'bt',
+    tierNum: 'TIER 02',
     label: 'BT RFCOMM',
-    tag: 'FALLBACK',
-    arcLift: 0.56,
-    arcBowZ: 0.68,
-    activeSpeed: 0.56,
-    idleSpeed: 0.18,
+    hudDetail: 'TIER 02: BT RFCOMM · PROXIMITY FALLBACK',
+    arcLift: 0.58,
+    arcBowZ: 0.72,
+    activeSpeed: 0.58,
+    idleSpeed: 0.22,
+    igniteStart: 0.42,
+    igniteEnd: 0.54,
   },
   {
     id: 'usb',
+    tierNum: 'TIER 03',
     label: 'USB ADB',
-    tag: 'TETHERED',
-    arcLift: -0.04,
-    arcBowZ: 0.52,
+    hudDetail: 'TIER 03: USB ADB · LOW-LATENCY TETHER',
+    arcLift: -0.02,
+    arcBowZ: 0.54,
     activeSpeed: 0.88,
-    idleSpeed: 0.22,
+    idleSpeed: 0.26,
+    igniteStart: 0.54,
+    igniteEnd: 0.65,
   },
 ];
 
@@ -85,61 +96,55 @@ function createLaptopScreenTexture(
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Deep architectural obsidian panel gradient
     const bg = ctx.createLinearGradient(0, 0, w, h);
     bg.addColorStop(0, '#090C14');
-    bg.addColorStop(0.55, '#0F1524');
+    bg.addColorStop(0.55, '#101727');
     bg.addColorStop(1, '#090C13');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle cool screen ambient wash
     const coolWash = ctx.createRadialGradient(
       w * 0.25,
       h * 0.72,
       10,
       w * 0.25,
       h * 0.72,
-      w * 0.55
+      w * 0.58
     );
-    coolWash.addColorStop(0, 'rgba(110, 155, 255, 0.14)');
+    coolWash.addColorStop(0, 'rgba(110, 155, 255, 0.16)');
     coolWash.addColorStop(1, 'rgba(110, 155, 255, 0)');
     ctx.fillStyle = coolWash;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle fine technical grid
     ctx.strokeStyle = 'rgba(244, 242, 236, 0.045)';
     ctx.lineWidth = 1;
-    const step = 32;
-    for (let x = step; x < w; x += step) {
+    for (let x = 32; x < w; x += 32) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, h);
       ctx.stroke();
     }
-    for (let y = step; y < h; y += step) {
+    for (let y = 32; y < h; y += 32) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
       ctx.stroke();
     }
 
-    // Soft Ember bloom behind the top-edge living pill
     const pillGlow = ctx.createRadialGradient(
       w * 0.5,
       26,
       4,
       w * 0.5,
       26,
-      128
+      136
     );
-    pillGlow.addColorStop(0, 'rgba(255, 77, 28, 0.42)');
-    pillGlow.addColorStop(0.45, 'rgba(255, 77, 28, 0.12)');
+    pillGlow.addColorStop(0, 'rgba(255, 77, 28, 0.48)');
+    pillGlow.addColorStop(0.45, 'rgba(255, 77, 28, 0.14)');
     pillGlow.addColorStop(1, 'rgba(255, 77, 28, 0)');
     ctx.fillStyle = pillGlow;
-    ctx.fillRect(0, 0, w, 140);
+    ctx.fillRect(0, 0, w, 148);
 
-    // Crisp minimal desktop HUD cards
     const drawCard = (
       x: number,
       y: number,
@@ -147,10 +152,10 @@ function createLaptopScreenTexture(
       ch: number,
       accent = false
     ) => {
-      ctx.fillStyle = 'rgba(20, 25, 36, 0.85)';
+      ctx.fillStyle = 'rgba(20, 25, 36, 0.88)';
       ctx.strokeStyle = accent
-        ? 'rgba(255, 77, 28, 0.55)'
-        : 'rgba(244, 242, 236, 0.11)';
+        ? 'rgba(255, 77, 28, 0.58)'
+        : 'rgba(244, 242, 236, 0.12)';
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.roundRect(x, y, cw, ch, 8);
@@ -162,42 +167,116 @@ function createLaptopScreenTexture(
     drawCard(264, 84, 212, 62, true);
     drawCard(264, 158, 212, 60, false);
 
-    // Minimalist horizontal telemetry bars inside cards
-    ctx.fillStyle = 'rgba(244, 242, 236, 0.22)';
+    ctx.fillStyle = 'rgba(244, 242, 236, 0.24)';
     ctx.fillRect(54, 106, 94, 6);
-    ctx.fillStyle = 'rgba(244, 242, 236, 0.10)';
+    ctx.fillStyle = 'rgba(244, 242, 236, 0.11)';
     ctx.fillRect(54, 122, 168, 4);
     ctx.fillRect(54, 134, 142, 4);
     ctx.fillRect(54, 146, 156, 4);
 
-    // Ember active indicator inside right card
     ctx.fillStyle = '#FF4D1C';
     ctx.beginPath();
     ctx.arc(284, 115, 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(244, 242, 236, 0.55)';
+    ctx.fillStyle = 'rgba(244, 242, 236, 0.58)';
     ctx.fillRect(298, 112, 112, 5);
 
-    // Subtle floating dock at bottom
-    ctx.fillStyle = 'rgba(14, 17, 25, 0.9)';
-    ctx.strokeStyle = 'rgba(244, 242, 236, 0.12)';
+    ctx.fillStyle = 'rgba(14, 17, 25, 0.92)';
+    ctx.strokeStyle = 'rgba(244, 242, 236, 0.14)';
     ctx.beginPath();
     ctx.roundRect(w * 0.5 - 92, h - 34, 184, 18, 9);
     ctx.fill();
     ctx.stroke();
 
     for (let i = 0; i < 5; i++) {
-      ctx.fillStyle =
-        i === 2 ? '#FF4D1C' : 'rgba(244, 242, 236, 0.28)';
+      ctx.fillStyle = i === 2 ? '#FF4D1C' : 'rgba(244, 242, 236, 0.28)';
       ctx.beginPath();
       ctx.roundRect(w * 0.5 - 66 + i * 28, h - 29, 18, 8, 4);
       ctx.fill();
     }
 
-    // Crisp outer display inner border
-    ctx.strokeStyle = 'rgba(244, 242, 236, 0.12)';
+    ctx.strokeStyle = 'rgba(244, 242, 236, 0.14)';
     ctx.lineWidth = 2;
     ctx.strokeRect(2, 2, w - 4, h - 4);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Procedural sleek smartphone screen display paired with laptop HUD */
+function createPhoneScreenTexture(
+  THREE: typeof ThreeNS
+): ThreeNS.CanvasTexture {
+  const w = 256;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#0C0F18');
+    bg.addColorStop(0.5, '#121828');
+    bg.addColorStop(1, '#090B12');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const glow = ctx.createRadialGradient(54, 128, 6, 54, 128, 125);
+    glow.addColorStop(0, 'rgba(255, 77, 28, 0.48)');
+    glow.addColorStop(0.5, 'rgba(255, 77, 28, 0.14)');
+    glow.addColorStop(1, 'rgba(255, 77, 28, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#07090E';
+    ctx.beginPath();
+    ctx.roundRect(w * 0.5 - 38, 22, 76, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = '#FF4D1C';
+    ctx.beginPath();
+    ctx.arc(w * 0.5 - 22, 30, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(22, 27, 40, 0.92)';
+    ctx.strokeStyle = 'rgba(255, 77, 28, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(24, 78, w - 48, 118, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FF4D1C';
+    for (let i = 0; i < 4; i++) {
+      const bh = 12 + i * 8;
+      ctx.beginPath();
+      ctx.roundRect(44 + i * 16, 138 - bh, 8, bh, 3);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(244, 242, 236, 0.68)';
+    ctx.fillRect(122, 108, 86, 8);
+    ctx.fillStyle = 'rgba(244, 242, 236, 0.28)';
+    ctx.fillRect(122, 126, 62, 6);
+
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 2; c++) {
+        ctx.fillStyle = 'rgba(20, 24, 35, 0.9)';
+        ctx.strokeStyle = 'rgba(244, 242, 236, 0.14)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(24 + c * 108, 222 + r * 92, 98, 76, 12);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    ctx.fillStyle = 'rgba(244, 242, 236, 0.35)';
+    ctx.beginPath();
+    ctx.roundRect(w * 0.5 - 42, h - 26, 84, 5, 2.5);
+    ctx.fill();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -231,109 +310,63 @@ function createGlowSpriteTexture(
   return tex;
 }
 
-/** Procedural sleek smartphone screen display paired with laptop HUD */
-function createPhoneScreenTexture(
-  THREE: typeof ThreeNS
-): ThreeNS.CanvasTexture {
-  const w = 256;
-  const h = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#0C0F18');
-    bg.addColorStop(0.5, '#111624');
-    bg.addColorStop(1, '#090B12');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle Ember emitter glow near upper-left edge
-    const glow = ctx.createRadialGradient(54, 128, 6, 54, 128, 120);
-    glow.addColorStop(0, 'rgba(255, 77, 28, 0.44)');
-    glow.addColorStop(0.5, 'rgba(255, 77, 28, 0.12)');
-    glow.addColorStop(1, 'rgba(255, 77, 28, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, w, h);
-
-    // Top status pill on phone
-    ctx.fillStyle = '#07090E';
-    ctx.beginPath();
-    ctx.roundRect(w * 0.5 - 38, 22, 76, 16, 8);
-    ctx.fill();
-    ctx.fillStyle = '#FF4D1C';
-    ctx.beginPath();
-    ctx.arc(w * 0.5 - 22, 30, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Continuity companion module cards
-    ctx.fillStyle = 'rgba(22, 27, 40, 0.9)';
-    ctx.strokeStyle = 'rgba(255, 77, 28, 0.6)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(24, 78, w - 48, 118, 14);
-    ctx.fill();
-    ctx.stroke();
-
-    // Signal bars inside companion card
-    ctx.fillStyle = '#FF4D1C';
-    for (let i = 0; i < 4; i++) {
-      const bh = 12 + i * 8;
-      ctx.beginPath();
-      ctx.roundRect(44 + i * 16, 138 - bh, 8, bh, 3);
-      ctx.fill();
-    }
-    ctx.fillStyle = 'rgba(244, 242, 236, 0.65)';
-    ctx.fillRect(122, 108, 86, 8);
-    ctx.fillStyle = 'rgba(244, 242, 236, 0.25)';
-    ctx.fillRect(122, 126, 62, 6);
-
-    // Lower quick-actions tiles
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < 2; c++) {
-        ctx.fillStyle = 'rgba(20, 24, 35, 0.88)';
-        ctx.strokeStyle = 'rgba(244, 242, 236, 0.12)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(24 + c * 108, 222 + r * 92, 98, 76, 12);
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-
-    // Bottom home indicator bar
-    ctx.fillStyle = 'rgba(244, 242, 236, 0.35)';
-    ctx.beginPath();
-    ctx.roundRect(w * 0.5 - 42, h - 26, 84, 5, 2.5);
-    ctx.fill();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/** Build subtle architectural floor ring geometry under the workstation */
+/** Build a precision circular CAD ring with optional dashed segments */
 function createStageRingGeometry(
   THREE: typeof ThreeNS,
   radius: number,
-  segments = 72
+  segments = 84,
+  dashed = false
 ): ThreeNS.BufferGeometry {
   const pts: number[] = [];
-  for (let i = 0; i < segments; i++) {
-    const a0 = (i / segments) * Math.PI * 2;
-    const a1 = ((i + 1) / segments) * Math.PI * 2;
-    pts.push(
-      Math.cos(a0) * radius,
-      0,
-      Math.sin(a0) * radius,
-      Math.cos(a1) * radius,
-      0,
-      Math.sin(a1) * radius
-    );
+  if (!dashed) {
+    for (let i = 0; i < segments; i++) {
+      const a0 = (i / segments) * Math.PI * 2;
+      const a1 = ((i + 1) / segments) * Math.PI * 2;
+      pts.push(
+        Math.cos(a0) * radius,
+        0,
+        Math.sin(a0) * radius,
+        Math.cos(a1) * radius,
+        0,
+        Math.sin(a1) * radius
+      );
+    }
+  } else {
+    const dashes = 32;
+    const step = (Math.PI * 2) / dashes;
+    for (let i = 0; i < dashes; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.55;
+      pts.push(
+        Math.cos(a0) * radius,
+        0,
+        Math.sin(a0) * radius,
+        Math.cos(a1) * radius,
+        0,
+        Math.sin(a1) * radius
+      );
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  return geo;
+}
+
+/** Build crisp radial degree ticks & orthogonal grid lines on top of the obsidian pedestal */
+function createPedestalGridGeometry(
+  THREE: typeof ThreeNS,
+  halfSpan = 2.05,
+  divisions = 10
+): ThreeNS.BufferGeometry {
+  const pts: number[] = [];
+  const step = (halfSpan * 2) / divisions;
+  for (let i = 0; i <= divisions; i++) {
+    const pos = -halfSpan + i * step;
+    const chord = Math.sqrt(Math.max(0, halfSpan * halfSpan - pos * pos));
+    if (chord > 0.05) {
+      pts.push(-chord, 0, pos, chord, 0, pos);
+      pts.push(pos, 0, -chord, pos, 0, chord);
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -371,26 +404,29 @@ export default function ContinuityStageCanvas({
 }: ContinuityStageCanvasProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
-  const [activeTier, setActiveTier] = useState<TransportTier>('wifi');
+
+  // null = scroll-driven choreography; TransportTier = user manually isolated a tier
+  const [manualTier, setManualTier] = useState<TransportTier | null>(null);
+  const [scrollHudMode, setScrollHudMode] = useState<HudMode>('wifi');
   const [isLoaded, setIsLoaded] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  const activeTierRef = useRef<TransportTier>('wifi');
+  const manualTierRef = useRef<TransportTier | null>(null);
   const scrollProgressRef = useRef<number>(1);
   const themeRef = useRef(theme);
   const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    activeTierRef.current = activeTier;
+    manualTierRef.current = manualTier;
     wakeRef.current?.();
-  }, [activeTier]);
+  }, [manualTier]);
 
   useEffect(() => {
     themeRef.current = theme;
     wakeRef.current?.();
   }, [theme]);
 
-  // Smooth GSAP ScrollTrigger (no pinning) driving split -> 3/4 workstation glide & conduit ignition
+  // 3-Phase ScrollTrigger Choreography (unpinned, scrub: 0.65)
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return undefined;
@@ -407,24 +443,35 @@ export default function ContinuityStageCanvas({
 
     scrollProgressRef.current = 0;
     const proxy = { progress: 0 };
+    let lastMode: HudMode | null = null;
+
+    const syncHud = (p: number) => {
+      const next: HudMode =
+        p < 0.42 ? 'wifi' : p < 0.54 ? 'bt' : p < 0.65 ? 'usb' : 'sync';
+      if (next !== lastMode) {
+        lastMode = next;
+        setScrollHudMode(next);
+      }
+    };
 
     const tween = gsap.to(proxy, {
       progress: 1,
       ease: 'none',
       scrollTrigger: {
         trigger: el,
-        start: 'top 82%',
-        end: 'center 48%',
-        scrub: 0.6,
+        start: 'top 86%',
+        end: 'bottom 34%',
+        scrub: 0.65,
         onUpdate: () => {
           scrollProgressRef.current = proxy.progress;
+          syncHud(proxy.progress);
         },
       },
     });
 
-    // If card is already scrolled past or near center on mount, sync immediately
     if (tween.scrollTrigger) {
       scrollProgressRef.current = tween.scrollTrigger.progress;
+      syncHud(tween.scrollTrigger.progress);
     }
 
     return () => {
@@ -433,7 +480,7 @@ export default function ContinuityStageCanvas({
     };
   }, []);
 
-  // Vanilla Three.js + GLTFLoader 3D Continuity Stage
+  // Vanilla Three.js + GLTFLoader Panoramic 3D Continuity Stage
   useEffect(() => {
     const host = canvasHostRef.current;
     const root = rootRef.current;
@@ -476,7 +523,7 @@ export default function ContinuityStageCanvas({
       );
       renderer.setClearColor(0x000000, 0);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.2;
+      renderer.toneMappingExposure = 1.24;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
 
       const canvas = renderer.domElement;
@@ -488,102 +535,126 @@ export default function ContinuityStageCanvas({
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(
-        34,
+        33,
         Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight),
         0.1,
-        50
+        55
       );
-      camera.position.set(0.12, 0.72, 6.2);
-      camera.lookAt(0.12, 0.02, 0);
+      camera.position.set(0.18, 0.85, 5.7);
+      camera.lookAt(0.18, -0.02, 0);
 
       // ===================================================================
       // ARCHITECTURAL STUDIO LIGHTING RIG
       // ===================================================================
-      const ambientLight = new THREE.AmbientLight(0xdce6ff, 0.78);
+      const ambientLight = new THREE.AmbientLight(0xdce6ff, 0.82);
       scene.add(ambientLight);
 
-      const keyLight = new THREE.DirectionalLight(0xf6f8ff, 1.9);
-      keyLight.position.set(3.8, 5.2, 5.4);
+      const keyLight = new THREE.DirectionalLight(0xf6f8ff, 2.0);
+      keyLight.position.set(4.0, 5.5, 5.6);
       scene.add(keyLight);
 
-      const fillLight = new THREE.DirectionalLight(0xc2d8ff, 0.75);
-      fillLight.position.set(-4.5, 2.2, 3.0);
+      const fillLight = new THREE.DirectionalLight(0xc2d8ff, 0.8);
+      fillLight.position.set(-4.5, 2.2, 3.2);
       scene.add(fillLight);
 
-      const coolRimLight = new THREE.PointLight(0xa4c8ff, 6.2, 18, 1.15);
-      coolRimLight.position.set(-3.4, 2.4, -2.6);
+      const coolRimLight = new THREE.PointLight(0xa4c8ff, 6.4, 20, 1.15);
+      coolRimLight.position.set(-3.8, 2.6, -2.8);
       scene.add(coolRimLight);
 
-      const rightRimLight = new THREE.PointLight(0xd6e6ff, 4.4, 15, 1.2);
-      rightRimLight.position.set(3.6, 1.8, -1.8);
+      const rightRimLight = new THREE.PointLight(0xd6e6ff, 4.8, 16, 1.2);
+      rightRimLight.position.set(3.9, 2.0, -1.9);
       scene.add(rightRimLight);
 
-      const emberAccentLight = new THREE.PointLight(0xff4d1c, 4.2, 11, 1.25);
-      emberAccentLight.position.set(0.15, 0.95, 0.75);
+      const emberAccentLight = new THREE.PointLight(0xff4d1c, 4.6, 12, 1.25);
+      emberAccentLight.position.set(0.15, 0.95, 0.85);
       scene.add(emberAccentLight);
 
       // ===================================================================
-      // STAGE HIERARCHY (ORBIT RIG + DEVICES + CONDUITS)
+      // STAGE RIG + DARK GLASS CAD PEDESTAL & ROTATING TELEMETRY RINGS
       // ===================================================================
       const stageRig = new THREE.Group();
       scene.add(stageRig);
 
-      // Subtle architectural CAD floor rings beneath devices
-      const floorRingGeo1 = createStageRingGeometry(THREE, 2.25, 84);
-      const floorRingGeo2 = createStageRingGeometry(THREE, 1.55, 64);
-      const floorRingMat1 = new THREE.LineBasicMaterial({
+      const pedestalY = -0.88;
+      const pedestalGeo = new THREE.CylinderGeometry(2.38, 2.5, 0.08, 64);
+      const pedestalMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#0E121B'),
+        metalness: 0.35,
+        roughness: 0.18,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.14,
+        transparent: true,
+        opacity: 0.62,
+      });
+      const pedestalMesh = new THREE.Mesh(pedestalGeo, pedestalMat);
+      pedestalMesh.position.set(0.15, pedestalY - 0.05, 0);
+      stageRig.add(pedestalMesh);
+
+      const pedestalGridGeo = createPedestalGridGeometry(THREE, 2.25, 10);
+      const pedestalGridMat = new THREE.LineBasicMaterial({
         color: 0xf4f2ec,
         transparent: true,
-        opacity: 0.08,
+        opacity: 0.075,
       });
-      const floorRingMat2 = new THREE.LineBasicMaterial({
+      const pedestalGrid = new THREE.LineSegments(
+        pedestalGridGeo,
+        pedestalGridMat
+      );
+      pedestalGrid.position.set(0.15, pedestalY - 0.005, 0);
+      stageRig.add(pedestalGrid);
+
+      const outerRingGeo = createStageRingGeometry(THREE, 2.52, 88, true);
+      const innerRingGeo = createStageRingGeometry(THREE, 1.85, 72, false);
+      const outerRingMat = new THREE.LineBasicMaterial({
+        color: 0xf4f2ec,
+        transparent: true,
+        opacity: 0.16,
+      });
+      const innerRingMat = new THREE.LineBasicMaterial({
         color: 0xff4d1c,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.32,
       });
-      const floorRing1 = new THREE.LineSegments(floorRingGeo1, floorRingMat1);
-      floorRing1.position.set(0.08, -0.92, -0.05);
-      stageRig.add(floorRing1);
+      const outerRing = new THREE.LineSegments(outerRingGeo, outerRingMat);
+      outerRing.position.set(0.15, pedestalY + 0.005, 0);
+      stageRig.add(outerRing);
 
-      const floorRing2 = new THREE.LineSegments(floorRingGeo2, floorRingMat2);
-      floorRing2.position.set(0.08, -0.91, -0.05);
-      stageRig.add(floorRing2);
+      const innerRing = new THREE.LineSegments(innerRingGeo, innerRingMat);
+      innerRing.position.set(0.15, pedestalY + 0.01, 0);
+      stageRig.add(innerRing);
 
-      // Device parent groups (animated by ScrollTrigger progress)
       const laptopGroup = new THREE.Group();
       const phoneGroup = new THREE.Group();
       stageRig.add(laptopGroup);
       stageRig.add(phoneGroup);
 
-      // Dynamic world-space anchors for exact 3D Bezier conduit attachment
       const pillAnchor = new THREE.Object3D();
-      // Computed directly from normalized laptop.glb screen top-edge coordinates
-      pillAnchor.position.set(0, 0.61, -0.92);
+      pillAnchor.position.set(0, 0.56, -0.92);
       laptopGroup.add(pillAnchor);
 
       const phoneEmitterAnchor = new THREE.Object3D();
-      // Upper-left front edge of normalized smartphone (height 1.35, width ~0.71)
-      phoneEmitterAnchor.position.set(-0.24, 0.36, 0.06);
+      phoneEmitterAnchor.position.set(-0.22, 0.36, 0.06);
       phoneGroup.add(phoneEmitterAnchor);
 
-      // Track disposable procedural resources
       const disposableGeos: ThreeNS.BufferGeometry[] = [
-        floorRingGeo1,
-        floorRingGeo2,
+        pedestalGeo,
+        pedestalGridGeo,
+        outerRingGeo,
+        innerRingGeo,
       ];
       const disposableMats: ThreeNS.Material[] = [
-        floorRingMat1,
-        floorRingMat2,
+        pedestalMat,
+        pedestalGridMat,
+        outerRingMat,
+        innerRingMat,
       ];
       const disposableTexs: ThreeNS.Texture[] = [];
 
-      // Screen & glow procedural textures
       const laptopScreenTex = createLaptopScreenTexture(THREE);
       const phoneScreenTex = createPhoneScreenTexture(THREE);
       const emberGlowTex = createGlowSpriteTexture(THREE, '#FF4D1C', 64);
       disposableTexs.push(laptopScreenTex, phoneScreenTex, emberGlowTex);
 
-      // Ember top-edge pill glow pulse mesh ref
       let pillMeshMat: ThreeNS.MeshStandardMaterial | null = null;
       let pillAuraSprite: ThreeNS.Sprite | null = null;
       let phoneStatusMat: ThreeNS.MeshStandardMaterial | null = null;
@@ -591,7 +662,7 @@ export default function ContinuityStageCanvas({
       // ===================================================================
       // 3 CURVED 3D TRANSPORT CONDUITS (WI-FI LAN / BT RFCOMM / USB ADB)
       // ===================================================================
-      const CURVE_SEGMENTS = 48;
+      const CURVE_SEGMENTS = 50;
       interface ConduitVisual {
         spec: TransportSpec;
         curve: ThreeNS.QuadraticBezierCurve3;
@@ -605,35 +676,39 @@ export default function ContinuityStageCanvas({
 
       const conduits: ConduitVisual[] = TRANSPORTS.map((spec) => {
         const curve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(1.1, 0.35, 0.2),
-          new THREE.Vector3(0.2, 0.9, 0.5),
-          new THREE.Vector3(-0.7, 0.55, -0.7)
+          new THREE.Vector3(1.2, 0.35, 0.2),
+          new THREE.Vector3(0.2, 0.95, 0.5),
+          new THREE.Vector3(-0.8, 0.55, -0.7)
         );
 
-        const positions = new Float32Array((CURVE_SEGMENTS + 1) * 3);
         const lineGeo = new THREE.BufferGeometry();
         lineGeo.setAttribute(
           'position',
-          new THREE.BufferAttribute(positions, 3)
+          new THREE.BufferAttribute(
+            new Float32Array((CURVE_SEGMENTS + 1) * 3),
+            3
+          )
         );
         const lineMat = new THREE.LineBasicMaterial({
-          color: spec.id === 'wifi' ? 0xff4d1c : 0xc8d3e8,
+          color: 0xff4d1c,
           transparent: true,
-          opacity: spec.id === 'wifi' ? 0.92 : 0.22,
+          opacity: 0.9,
         });
         const line = new THREE.Line(lineGeo, lineMat);
         stageRig.add(line);
 
-        const glowPositions = new Float32Array((CURVE_SEGMENTS + 1) * 3);
         const glowGeo = new THREE.BufferGeometry();
         glowGeo.setAttribute(
           'position',
-          new THREE.BufferAttribute(glowPositions, 3)
+          new THREE.BufferAttribute(
+            new Float32Array((CURVE_SEGMENTS + 1) * 3),
+            3
+          )
         );
         const glowMat = new THREE.LineBasicMaterial({
           color: 0xff7547,
           transparent: true,
-          opacity: 0.35,
+          opacity: 0.42,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
@@ -658,7 +733,7 @@ export default function ContinuityStageCanvas({
       // ===================================================================
       // LIVE ENERGY PACKETS (INSTANCED MICRO-SPHERES + ADDITIVE GLOW POINTS)
       // ===================================================================
-      const packetsPerTier = isMobile ? 5 : 12;
+      const packetsPerTier = isMobile ? 6 : 13;
       const totalPackets = packetsPerTier * TRANSPORTS.length;
 
       interface PacketState {
@@ -675,14 +750,14 @@ export default function ContinuityStageCanvas({
           packets.push({
             tierIdx: ti,
             t: pi / packetsPerTier,
-            size: pi % 3 === 0 ? 1.18 : 0.85,
+            size: pi % 3 === 0 ? 1.2 : 0.86,
             isWhite: pi % 3 === 0,
             speedJitter: 0.92 + ((pi * 37) % 17) * 0.01,
           });
         }
       }
 
-      const packetSphereGeo = new THREE.SphereGeometry(0.028, 10, 10);
+      const packetSphereGeo = new THREE.SphereGeometry(0.029, 10, 10);
       const packetSphereMat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
@@ -711,7 +786,6 @@ export default function ContinuityStageCanvas({
       }
       stageRig.add(packetMesh);
 
-      // Matching additive soft glow halo Points around packets
       const haloPositions = new Float32Array(totalPackets * 3);
       const haloColors = new Float32Array(totalPackets * 3);
       const haloGeo = new THREE.BufferGeometry();
@@ -719,15 +793,12 @@ export default function ContinuityStageCanvas({
         'position',
         new THREE.BufferAttribute(haloPositions, 3)
       );
-      haloGeo.setAttribute(
-        'color',
-        new THREE.BufferAttribute(haloColors, 3)
-      );
+      haloGeo.setAttribute('color', new THREE.BufferAttribute(haloColors, 3));
       const haloMat = new THREE.PointsMaterial({
-        size: isMobile ? 0.2 : 0.26,
+        size: isMobile ? 0.22 : 0.28,
         map: emberGlowTex,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.9,
         vertexColors: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -780,68 +851,62 @@ export default function ContinuityStageCanvas({
 
         const size = new THREE.Vector3();
         geo.boundingBox?.getSize(size);
-        const normScale = 2.3 / Math.max(size.x, 0.0001);
+        const normScale = 2.38 / Math.max(size.x, 0.0001);
         geo.scale(normScale, normScale, normScale);
         geo.center();
         geo.computeVertexNormals();
 
-        // Sleek anodized dark-graphite chassis preserving built-in normal detail
         const chassisMat = new THREE.MeshPhysicalMaterial({
           color: new THREE.Color('#191D27'),
           metalness: 0.62,
           roughness: 0.3,
-          clearcoat: 0.52,
-          clearcoatRoughness: 0.22,
-          reflectivity: 0.9,
+          clearcoat: 0.55,
+          clearcoatRoughness: 0.2,
+          reflectivity: 0.92,
           normalMap: srcMat?.normalMap ?? null,
           normalScale: new THREE.Vector2(0.65, 0.65),
         });
-
         const mesh = new THREE.Mesh(geo, chassisMat);
         laptopGroup.add(mesh);
 
-        // Crisp glowing dark display overlay locked flush onto the tilted screen plane
-        // Screen tilt of laptop.glb lid is atan2(7.75, 23.20) = 0.322 rad
+        // Flush glowing dark display overlay locked onto tilted laptop lid
         const lidTiltX = -0.322;
         const screenGroup = new THREE.Group();
-        screenGroup.position.set(0, 0.06, -0.752);
+        screenGroup.position.set(0, 0.062, -0.778);
         screenGroup.rotation.x = lidTiltX;
         laptopGroup.add(screenGroup);
 
-        const screenGeo = new THREE.PlaneGeometry(2.04, 1.3);
+        const screenGeo = new THREE.PlaneGeometry(2.11, 1.34);
         const screenMat = new THREE.MeshStandardMaterial({
           map: laptopScreenTex,
           emissiveMap: laptopScreenTex,
           emissive: new THREE.Color('#BBD4FF'),
-          emissiveIntensity: 0.72,
+          emissiveIntensity: 0.76,
           roughness: 0.16,
           metalness: 0.12,
         });
-        const screenPlane = new THREE.Mesh(screenGeo, screenMat);
-        screenGroup.add(screenPlane);
+        screenGroup.add(new THREE.Mesh(screenGeo, screenMat));
 
         // Bright Ember (#FF4D1C) Living Top-Edge Pill near top-center of display
-        const pillGeo = new THREE.CapsuleGeometry(0.032, 0.34, 6, 12);
+        const pillGeo = new THREE.CapsuleGeometry(0.033, 0.36, 6, 12);
         pillGeo.rotateZ(Math.PI / 2);
         pillMeshMat = new THREE.MeshStandardMaterial({
           color: new THREE.Color('#12151D'),
           emissive: new THREE.Color('#FF4D1C'),
-          emissiveIntensity: 1.55,
+          emissiveIntensity: 1.6,
           roughness: 0.2,
           metalness: 0.4,
         });
         const pillMesh = new THREE.Mesh(pillGeo, pillMeshMat);
-        pillMesh.position.set(0, 0.56, 0.022);
+        pillMesh.position.set(0, 0.58, 0.022);
         screenGroup.add(pillMesh);
 
-        // Subtle glowing Ember rim dot inside pill
         const pillDotGeo = new THREE.SphereGeometry(0.02, 10, 10);
         const pillDotMat = new THREE.MeshBasicMaterial({ color: 0xff6b3d });
         const pillDot = new THREE.Mesh(pillDotGeo, pillDotMat);
-        pillDot.position.set(-0.12, 0.56, 0.045);
+        pillDot.position.set(-0.125, 0.58, 0.046);
         screenGroup.add(pillDot);
 
-        // Soft additive Ember halo behind top-edge pill
         const pillAuraMat = new THREE.SpriteMaterial({
           map: emberGlowTex,
           color: 0xff4d1c,
@@ -851,12 +916,11 @@ export default function ContinuityStageCanvas({
           depthWrite: false,
         });
         pillAuraSprite = new THREE.Sprite(pillAuraMat);
-        pillAuraSprite.position.set(0, 0.56, 0.04);
-        pillAuraSprite.scale.set(0.72, 0.32, 1);
+        pillAuraSprite.position.set(0, 0.58, 0.04);
+        pillAuraSprite.scale.set(0.78, 0.34, 1);
         screenGroup.add(pillAuraSprite);
 
-        // Sync world-space conduit landing anchor to exact top-edge pill center
-        pillAnchor.position.set(0, 0.56, 0.05);
+        pillAnchor.position.set(0, 0.58, 0.052);
         screenGroup.add(pillAnchor);
 
         disposableGeos.push(geo, screenGeo, pillGeo, pillDotGeo);
@@ -897,45 +961,43 @@ export default function ContinuityStageCanvas({
 
         const geo = srcMesh.geometry.clone();
         geo.applyMatrix4(srcMesh.matrixWorld);
-        // Raw smartphone.glb vertices have a baked ~24.77° yaw causing a thick AABB along Z;
-        // un-rotate into clean local axes first, then subtly slim Z so it reads as a sleek modern flagship.
+        // Un-rotate baked +24.77° yaw so the front display face points cleanly along +Z
         geo.rotateY((24.77 * Math.PI) / 180);
         geo.center();
         geo.computeBoundingBox();
 
         const size = new THREE.Vector3();
         geo.boundingBox?.getSize(size);
-        const normScale = 1.35 / Math.max(size.y, 0.0001);
+        const normScale = 1.38 / Math.max(size.y, 0.0001);
         geo.scale(normScale, normScale, normScale);
         geo.center();
         geo.computeVertexNormals();
 
-        // Darkened matte obsidian / anodized graphite preserving normalMap & emissiveMap
         const phoneMat = new THREE.MeshPhysicalMaterial({
           color: new THREE.Color('#1B202C'),
           roughness: 0.32,
           metalness: 0.45,
-          clearcoat: 0.42,
-          clearcoatRoughness: 0.24,
+          clearcoat: 0.46,
+          clearcoatRoughness: 0.22,
           normalMap: srcMat?.normalMap ?? null,
           normalScale: new THREE.Vector2(0.85, 0.85),
           emissiveMap: srcMat?.emissiveMap ?? null,
           emissive: new THREE.Color('#FF4D1C'),
-          emissiveIntensity: srcMat?.emissiveMap ? 0.55 : 0.12,
+          emissiveIntensity: srcMat?.emissiveMap ? 0.55 : 0.14,
         });
 
         const mesh = new THREE.Mesh(geo, phoneMat);
-        // Subtle sleek Z slimming after alignment (0.64x depth) for razor-modern flagship profile
-        mesh.scale.set(1, 1, 0.64);
+        // Slim Z profile after alignment so it reads as a sleek modern flagship
+        mesh.scale.set(1, 1, 0.62);
         phoneGroup.add(mesh);
 
-        // Paired architectural OLED glass face on +Z so the smartphone visually mirrors the laptop HUD
-        const phoneScreenGeo = new THREE.PlaneGeometry(0.61, 1.18);
+        // Crisp front OLED screen face aligned squarely on +Z facing camera/laptop
+        const phoneScreenGeo = new THREE.PlaneGeometry(0.62, 1.2);
         const phoneScreenMat = new THREE.MeshStandardMaterial({
           map: phoneScreenTex,
           emissiveMap: phoneScreenTex,
           emissive: new THREE.Color('#D5E4FF'),
-          emissiveIntensity: 0.68,
+          emissiveIntensity: 0.72,
           roughness: 0.14,
           metalness: 0.15,
         });
@@ -943,18 +1005,17 @@ export default function ContinuityStageCanvas({
         phoneScreen.position.set(0, 0.015, 0.036);
         phoneGroup.add(phoneScreen);
 
-        // Tiny glowing Ember continuity beacon on upper-left phone bezel
-        const beaconGeo = new THREE.SphereGeometry(0.022, 10, 10);
+        const beaconGeo = new THREE.SphereGeometry(0.023, 10, 10);
         phoneStatusMat = new THREE.MeshStandardMaterial({
           color: new THREE.Color('#FF4D1C'),
           emissive: new THREE.Color('#FF4D1C'),
           emissiveIntensity: 2.0,
         });
         const beacon = new THREE.Mesh(beaconGeo, phoneStatusMat);
-        beacon.position.set(-0.22, 0.36, 0.048);
+        beacon.position.set(-0.22, 0.37, 0.048);
         phoneGroup.add(beacon);
 
-        phoneEmitterAnchor.position.set(-0.22, 0.36, 0.055);
+        phoneEmitterAnchor.position.set(-0.22, 0.37, 0.056);
 
         disposableGeos.push(geo, phoneScreenGeo, beaconGeo);
         disposableMats.push(phoneMat, phoneScreenMat, phoneStatusMat);
@@ -964,15 +1025,13 @@ export default function ContinuityStageCanvas({
         .then(() => {
           if (!cancelled) {
             setIsLoaded(true);
-            renderFrame(0.016);
+            if (isInView) renderFrame(0.016);
           }
         })
-        .catch(() => {
-          // Graceful degradation if assets fail to load
-        });
+        .catch(() => {});
 
       // ===================================================================
-      // POINTER HOVER TILT + GENTLE DRAG-INSPECT STATE
+      // POINTER HOVER TILT + BOUNDED DRAG-INSPECT
       // ===================================================================
       const pointer = {
         hoverX: 0,
@@ -988,9 +1047,7 @@ export default function ContinuityStageCanvas({
         targetDragPitch: 0,
       };
 
-      const onPointerEnter = () => {
-        wake();
-      };
+      const onPointerEnter = () => wake();
 
       const onPointerMove = (e: PointerEvent) => {
         const rect = host.getBoundingClientRect();
@@ -1016,15 +1073,20 @@ export default function ContinuityStageCanvas({
         }
 
         if (e.pointerType !== 'mouse' || isMobile) return;
-        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-        pointer.hoverX = clamp(nx, -1, 1);
-        pointer.hoverY = clamp(ny, -1, 1);
+        pointer.hoverX = clamp(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -1,
+          1
+        );
+        pointer.hoverY = clamp(
+          ((e.clientY - rect.top) / rect.height) * 2 - 1,
+          -1,
+          1
+        );
         wake();
       };
 
       const onPointerDown = (e: PointerEvent) => {
-        // Ignore clicks on tier selector buttons
         if ((e.target as HTMLElement)?.closest('[data-tier-chip]')) return;
         pointer.dragging = true;
         pointer.lastClientX = e.clientX;
@@ -1033,7 +1095,7 @@ export default function ContinuityStageCanvas({
         try {
           host.setPointerCapture(e.pointerId);
         } catch {
-          // Ignore capture errors on synthetic events
+          // Ignore capture errors
         }
         wake();
       };
@@ -1057,7 +1119,7 @@ export default function ContinuityStageCanvas({
       };
 
       // ===================================================================
-      // ZERO-GC PER-FRAME ANIMATION & CONDUIT UPDATE
+      // ZERO-GC PER-FRAME 3-PHASE CONTINUITY CHOREOGRAPHY
       // ===================================================================
       const tmpStart = new THREE.Vector3();
       const tmpEnd = new THREE.Vector3();
@@ -1078,40 +1140,40 @@ export default function ContinuityStageCanvas({
         }
 
         const p = prefersReduced ? 1 : clamp01(scrollProgressRef.current);
-        const glide = smoothstep(0.0, 0.85, p);
-        const conduitIgnite = prefersReduced ? 1 : smoothstep(0.32, 0.96, p);
+        // Phase 1 [0.00 -> 0.30]: Devices glide in from split positions into 3/4 workstation pose
+        const glide = prefersReduced ? 1 : smoothstep(0.0, 0.3, p);
+        const pillIgnite = prefersReduced ? 1 : smoothstep(0.14, 0.34, p);
+        const allSynced = prefersReduced || p >= 0.65;
 
-        // Smooth gentle float once settled
-        const floatA = prefersReduced ? 0 : Math.sin(elapsed * 1.45) * 0.032;
+        const floatA = prefersReduced ? 0 : Math.sin(elapsed * 1.45) * 0.03;
         const floatB = prefersReduced
           ? 0
-          : Math.sin(elapsed * 1.65 + 1.4) * 0.04;
+          : Math.sin(elapsed * 1.65 + 1.4) * 0.038;
 
-        // Laptop glides from split left into 3/4 workstation pose
+        // Wide panoramic workstation framing with BOTH screens clearly facing 3/4 toward camera
         laptopGroup.position.set(
-          lerp(-2.05, -0.78, glide),
-          lerp(-0.24, -0.06, glide) + floatA,
-          lerp(-0.5, 0.04, glide)
+          lerp(-2.35, -0.88, glide),
+          lerp(-0.22, -0.02, glide) + floatA,
+          lerp(-0.55, 0.06, glide)
         );
         laptopGroup.rotation.set(
-          lerp(0.18, 0.1, glide),
-          lerp(-0.58, 0.34, glide),
+          lerp(0.18, 0.09, glide),
+          lerp(-0.62, 0.3, glide),
           lerp(-0.08, -0.015, glide)
         );
 
-        // Smartphone glides from split right into paired 3/4 workstation pose
         phoneGroup.position.set(
-          lerp(2.35, 1.38, glide),
-          lerp(0.28, 0.02, glide) + floatB,
-          lerp(-0.42, 0.28, glide)
+          lerp(2.6, 1.46, glide),
+          lerp(0.28, 0.04, glide) + floatB,
+          lerp(-0.48, 0.34, glide)
         );
         phoneGroup.rotation.set(
-          lerp(-0.14, 0.05, glide),
-          lerp(0.65, -0.36, glide),
-          lerp(0.12, 0.035, glide)
+          lerp(-0.14, 0.04, glide),
+          lerp(0.66, -0.32, glide),
+          lerp(0.12, 0.03, glide)
         );
 
-        // Damped cursor inertia + spring-back drag orbit
+        // Damped cursor orbit-tilt + gentle drag-inspect
         const hoverDecay = 1 - Math.exp(-dt * 6.5);
         pointer.smoothHoverX +=
           (pointer.hoverX - pointer.smoothHoverX) * hoverDecay;
@@ -1129,36 +1191,44 @@ export default function ContinuityStageCanvas({
         pointer.dragPitch +=
           (pointer.targetDragPitch - pointer.dragPitch) * dragLerp;
 
-        stageRig.rotation.y =
-          pointer.smoothHoverX * 0.22 + pointer.dragYaw;
-        stageRig.rotation.x =
-          pointer.smoothHoverY * 0.11 + pointer.dragPitch;
+        stageRig.rotation.y = pointer.smoothHoverX * 0.2 + pointer.dragYaw;
+        stageRig.rotation.x = pointer.smoothHoverY * 0.1 + pointer.dragPitch;
 
-        // Subtle CAD floor ring drift
-        floorRing1.rotation.y = elapsed * 0.08;
-        floorRing2.rotation.y = -elapsed * 0.14;
+        // Rotating CAD pedestal telemetry rings
+        if (!prefersReduced) {
+          outerRing.rotation.y = elapsed * 0.09;
+          innerRing.rotation.y = -elapsed * 0.16;
+        }
 
-        // Update transforms to extract exact live anchor positions in stageRig local space
         stageRig.updateMatrixWorld(true);
         invStageMat.copy(stageRig.matrixWorld).invert();
 
         phoneEmitterAnchor.getWorldPosition(tmpStart).applyMatrix4(invStageMat);
         pillAnchor.getWorldPosition(tmpEnd).applyMatrix4(invStageMat);
 
-        const selectedTier = activeTierRef.current;
+        const manual = manualTierRef.current;
 
-        // Update all 3 Bezier conduit curves
+        // Determine per-conduit charge & highlight state
+        const conduitCharges = conduits.map((c) => {
+          if (prefersReduced || manual !== null) return 1;
+          return smoothstep(c.spec.igniteStart, c.spec.igniteEnd, p);
+        });
+
+        const conduitHighlighted = conduits.map((c) => {
+          if (manual !== null) return c.spec.id === manual;
+          if (allSynced) return true;
+          return p >= c.spec.igniteStart && p < c.spec.igniteEnd + 0.06;
+        });
+
         for (let ci = 0; ci < conduits.length; ci++) {
           const c = conduits[ci];
-          const isSelected = c.spec.id === selectedTier;
+          const charge = conduitCharges[ci];
+          const highlighted = conduitHighlighted[ci];
 
           c.curve.v0.copy(tmpStart);
           c.curve.v2.copy(tmpEnd);
 
-          tmpMid
-            .copy(tmpStart)
-            .add(tmpEnd)
-            .multiplyScalar(0.5);
+          tmpMid.copy(tmpStart).add(tmpEnd).multiplyScalar(0.5);
           tmpMid.y += c.spec.arcLift;
           tmpMid.z += c.spec.arcBowZ;
           c.curve.v1.copy(tmpMid);
@@ -1189,26 +1259,21 @@ export default function ContinuityStageCanvas({
 
           const drawCount = Math.max(
             0,
-            Math.round((CURVE_SEGMENTS + 1) * conduitIgnite)
+            Math.round((CURVE_SEGMENTS + 1) * charge)
           );
           c.lineGeo.setDrawRange(0, drawCount);
-          c.glowGeo.setDrawRange(0, isSelected ? drawCount : 0);
+          c.glowGeo.setDrawRange(0, highlighted ? drawCount : 0);
 
-          const targetOpacity = (isSelected ? 0.94 : 0.22) * conduitIgnite;
+          const targetOpacity = (highlighted ? 0.94 : 0.24) * charge;
           c.lineMat.opacity += (targetOpacity - c.lineMat.opacity) * 0.16;
-          c.lineMat.color.lerp(
-            isSelected ? emberColor : dimSlateColor,
-            0.16
-          );
+          c.lineMat.color.lerp(highlighted ? emberColor : dimSlateColor, 0.16);
 
-          const targetGlow = (isSelected ? 0.52 : 0) * conduitIgnite;
+          const targetGlow = (highlighted ? 0.54 : 0) * charge;
           c.glowMat.opacity += (targetGlow - c.glowMat.opacity) * 0.16;
         }
 
-        // Decay pill arrival pulse
         pillPulse = Math.max(0, pillPulse - dt * 3.4);
 
-        // Advance and place energy packets along the 3 curves
         const haloPosAttr = haloGeo.getAttribute(
           'position'
         ) as ThreeNS.BufferAttribute;
@@ -1221,34 +1286,31 @@ export default function ContinuityStageCanvas({
         for (let i = 0; i < totalPackets; i++) {
           const pk = packets[i];
           const c = conduits[pk.tierIdx];
-          const isSelected = c.spec.id === selectedTier;
+          const charge = conduitCharges[pk.tierIdx];
+          const highlighted = conduitHighlighted[pk.tierIdx];
 
-          if (!prefersReduced) {
+          if (!prefersReduced && charge > 0.05) {
             const speed =
-              (isSelected ? c.spec.activeSpeed : c.spec.idleSpeed) *
+              (highlighted ? c.spec.activeSpeed : c.spec.idleSpeed) *
               pk.speedJitter;
             const prevT = pk.t;
             pk.t = (pk.t + dt * speed) % 1;
-            if (isSelected && pk.t < prevT && conduitIgnite > 0.7) {
-              pillPulse = Math.min(1, pillPulse + 0.45);
+            if (highlighted && pk.t < prevT && charge > 0.65) {
+              pillPulse = Math.min(1, pillPulse + 0.42);
             }
           }
 
           c.curve.getPoint(pk.t, tmpPt);
-
-          // Fade cleanly at emitter & pill endpoints
           const edgeEnvelope = Math.sin(pk.t * Math.PI);
           const vis =
-            conduitIgnite *
-            (isSelected ? 1.0 : 0.36) *
-            clamp01(edgeEnvelope * 2.4);
+            charge * (highlighted ? 1.0 : 0.34) * clamp01(edgeEnvelope * 2.4);
 
-          const radiusScale = pk.size * (isSelected ? 1.15 : 0.62) * vis;
+          const radiusScale = pk.size * (highlighted ? 1.16 : 0.62) * vis;
           tmpScale.setScalar(Math.max(0.0001, radiusScale));
           tmpMat.compose(tmpPt, tmpQuat, tmpScale);
           packetMesh.setMatrixAt(i, tmpMat);
 
-          const col = isSelected
+          const col = highlighted
             ? pk.isWhite
               ? coolWhiteColor
               : brightEmberColor
@@ -1260,7 +1322,7 @@ export default function ContinuityStageCanvas({
           haloPosArr[hi + 1] = tmpPt.y;
           haloPosArr[hi + 2] = tmpPt.z;
 
-          const haloGain = isSelected ? vis * 0.95 : vis * 0.25;
+          const haloGain = highlighted ? vis * 0.96 : vis * 0.24;
           haloColArr[hi] = col.r * haloGain;
           haloColArr[hi + 1] = col.g * haloGain;
           haloColArr[hi + 2] = col.b * haloGain;
@@ -1272,25 +1334,27 @@ export default function ContinuityStageCanvas({
         }
         haloPosAttr.needsUpdate = true;
         haloColAttr.needsUpdate = true;
-        haloMat.opacity = 0.85 * conduitIgnite;
 
-        // Subtle pulse on the laptop's living top-edge pill + phone emitter beacon
-        const pulseGlow = 1.45 + pillPulse * 1.15;
+        const maxCharge = Math.max(...conduitCharges);
+        haloMat.opacity = 0.88 * maxCharge;
+
+        // Laptop living Ember pill ignition + packet arrival pulse
         if (pillMeshMat) {
-          pillMeshMat.emissiveIntensity = pulseGlow;
+          pillMeshMat.emissiveIntensity =
+            lerp(0.25, 1.55, pillIgnite) + pillPulse * 1.15;
         }
         if (pillAuraSprite) {
           const s = 1 + pillPulse * 0.25;
-          pillAuraSprite.scale.set(0.74 * s, 0.34 * s, 1);
+          pillAuraSprite.scale.set(0.78 * s, 0.34 * s, 1);
           pillAuraSprite.material.opacity =
-            (0.55 + pillPulse * 0.35) * conduitIgnite;
+            (0.58 + pillPulse * 0.35) * pillIgnite;
         }
         if (phoneStatusMat) {
           phoneStatusMat.emissiveIntensity =
-            1.6 + Math.sin(elapsed * 4.2) * 0.45;
+            (1.6 + Math.sin(elapsed * 4.2) * 0.45) * pillIgnite;
         }
 
-        emberAccentLight.intensity = 3.6 + pillPulse * 1.8;
+        emberAccentLight.intensity = 3.2 + pillIgnite * 1.4 + pillPulse * 1.8;
       };
 
       const renderFrame = (dt: number) => {
@@ -1350,10 +1414,9 @@ export default function ContinuityStageCanvas({
         );
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
-        // Slightly widen distance on narrow mobile viewports so both devices frame cleanly
-        camera.position.z = w < 420 ? 7.15 : 6.15;
+        camera.position.z = w < 440 ? 7.1 : w < 700 ? 6.15 : 5.45;
         camera.updateProjectionMatrix();
-        renderFrame(0.016);
+        if (isInView) renderFrame(0.016);
       };
 
       const ro = new ResizeObserver(handleResize);
@@ -1365,6 +1428,7 @@ export default function ContinuityStageCanvas({
           if (visible === isInView) return;
           isInView = visible;
           if (isInView) {
+            renderFrame(0.016);
             startLoop();
           } else {
             stopLoop();
@@ -1384,7 +1448,7 @@ export default function ContinuityStageCanvas({
         prefersReduced = e.matches;
         if (prefersReduced) {
           stopLoop();
-          renderFrame(0.016);
+          if (isInView) renderFrame(0.016);
         } else {
           startLoop();
         }
@@ -1435,15 +1499,19 @@ export default function ContinuityStageCanvas({
     };
   }, []);
 
-  const activeSpec =
-    TRANSPORTS.find((t) => t.id === activeTier) ?? TRANSPORTS[0];
+  const resolvedHud: HudMode = manualTier ?? scrollHudMode;
+  const hudStatusLine =
+    resolvedHud === 'sync'
+      ? 'ALL 03 TIERS SYNCHRONIZED · AES-256-GCM'
+      : TRANSPORTS.find((t) => t.id === resolvedHud)?.hudDetail ??
+        TRANSPORTS[0].hudDetail;
 
   return (
     <div
       ref={rootRef}
-      className={`relative flex h-full w-full flex-col overflow-hidden bg-[#0B0D13] select-none ${className}`}
+      className={`relative flex h-full w-full flex-col overflow-hidden bg-[#0A0C12] select-none ${className}`}
     >
-      {/* Subtle architectural stage grid + atmospheric glow */}
+      {/* Subtle architectural grid + atmospheric stage wash */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-35"
@@ -1458,88 +1526,110 @@ export default function ContinuityStageCanvas({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 68% 54% at 52% 44%, rgba(255, 77, 28, 0.12) 0%, rgba(120, 155, 255, 0.06) 44%, rgba(11, 13, 19, 0.85) 100%)',
+            'radial-gradient(ellipse 68% 58% at 52% 46%, rgba(255, 77, 28, 0.14) 0%, rgba(120, 155, 255, 0.06) 44%, rgba(10, 12, 18, 0.88) 100%)',
         }}
       />
 
       {/* Top HUD Telemetry Strip */}
-      <div className="pointer-events-none absolute inset-x-3.5 top-3 z-10 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F4F2EC]/12 bg-[#0E1119]/80 px-2.5 py-1 font-mono-tabular text-[9px] tracking-[0.14em] uppercase text-[#C7CDD9] backdrop-blur-md">
+      <div className="pointer-events-none absolute inset-x-4 top-3.5 z-10 flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#F4F2EC]/14 bg-[#0D1018]/84 px-3 py-1 font-mono-tabular text-[9.5px] tracking-[0.14em] uppercase text-[#CFD5E2] backdrop-blur-md">
           <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C] animate-pulse" />
-          <span>{activeSpec.label}</span>
-          <span className="opacity-35">·</span>
-          <span className="text-[#FF4D1C]">{activeSpec.tag}</span>
+          <span className="truncate">{hudStatusLine}</span>
         </span>
 
-        <span className="hidden sm:inline-flex items-center rounded-full border border-[#F4F2EC]/10 bg-[#0E1119]/70 px-2.5 py-1 font-mono-tabular text-[9px] tracking-[0.14em] uppercase text-[#8A92A6] backdrop-blur-md">
-          {isDragging ? 'ORBITING STAGE' : 'DRAG TO INSPECT'}
+        <span className="hidden sm:inline-flex items-center rounded-full border border-[#F4F2EC]/10 bg-[#0D1018]/72 px-2.5 py-1 font-mono-tabular text-[9px] tracking-[0.14em] uppercase text-[#8A92A6] backdrop-blur-md">
+          {isDragging ? 'ORBITING STAGE' : 'DRAG TO ORBIT'}
         </span>
       </div>
 
-      {/* Live WebGL Canvas Mount */}
+      {/* Live Panoramic WebGL Canvas Mount */}
       <div
         ref={canvasHostRef}
         data-cursor={isDragging ? 'ORBIT' : 'DRAG'}
-        aria-label="Interactive 3D PC and Android continuity stage"
-        className={`relative z-[2] h-full w-full touch-pan-y ${
+        aria-label="Interactive panoramic 3D PC and Android continuity stage"
+        className={`relative z-[2] flex-1 w-full touch-pan-y ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       />
 
-      {/* Lightweight loading shimmer while GLBs stream */}
       {!isLoaded && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[3] flex items-center justify-center bg-[#0B0D13]/65"
+          className="pointer-events-none absolute inset-0 z-[3] flex items-center justify-center bg-[#0A0C12]/70"
         >
           <span className="font-mono-tabular text-[10px] tracking-[0.18em] uppercase text-[#9AA0B0]">
-            INITIALIZING 3D STAGE…
+            INITIALIZING 3D WORKSTATION…
           </span>
         </div>
       )}
 
-      {/* Bottom Interactive Transport Selector Bezel */}
+      {/* Bottom Interactive Transport Selector & Live HUD Strip */}
       <div
-        className="relative z-10 flex items-center justify-between gap-2 border-t border-[#F4F2EC]/10 bg-[#0E1118]/92 px-3 py-2 backdrop-blur-md"
+        className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#F4F2EC]/10 bg-[#0E1118]/92 px-3.5 py-2.5 backdrop-blur-md"
         onClick={(e) => e.stopPropagation()}
       >
         <div
           role="tablist"
           aria-label="Continuity transport tiers"
-          className="flex flex-1 flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-1.5"
         >
           {TRANSPORTS.map((tier) => {
-            const selected = tier.id === activeTier;
+            const isHighlighted =
+              manualTier !== null
+                ? manualTier === tier.id
+                : scrollHudMode === 'sync' || scrollHudMode === tier.id;
+            const isIsolated = manualTier === tier.id;
+
             return (
               <button
                 key={tier.id}
                 type="button"
                 role="tab"
                 data-tier-chip
-                aria-selected={selected}
+                aria-selected={isHighlighted}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setActiveTier(tier.id);
+                  setManualTier((prev) => (prev === tier.id ? null : tier.id));
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono-tabular text-[10px] tracking-[0.12em] uppercase transition-all duration-200 cursor-pointer ${
-                  selected
-                    ? 'border-[#FF4D1C]/80 bg-[#FF4D1C]/18 text-[#F4F2EC] shadow-[0_0_16px_-4px_rgba(255,77,28,0.65)]'
-                    : 'border-[#F4F2EC]/12 bg-[#141822]/85 text-[#9AA0B0] hover:border-[#F4F2EC]/28 hover:text-[#F4F2EC]'
+                  isIsolated
+                    ? 'border-[#FF4D1C] bg-[#FF4D1C] text-[#F4F2EC] shadow-[0_0_18px_-4px_rgba(255,77,28,0.8)]'
+                    : isHighlighted
+                      ? 'border-[#FF4D1C]/75 bg-[#FF4D1C]/18 text-[#F4F2EC] shadow-[0_0_14px_-4px_rgba(255,77,28,0.55)]'
+                      : 'border-[#F4F2EC]/12 bg-[#141822]/85 text-[#9AA0B0] hover:border-[#F4F2EC]/28 hover:text-[#F4F2EC]'
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                    selected ? 'bg-[#FF4D1C]' : 'bg-[#F4F2EC]/25'
+                    isIsolated
+                      ? 'bg-[#F4F2EC]'
+                      : isHighlighted
+                        ? 'bg-[#FF4D1C]'
+                        : 'bg-[#F4F2EC]/25'
                   }`}
                 />
                 <span>{tier.label}</span>
               </button>
             );
           })}
+
+          {manualTier !== null && (
+            <button
+              type="button"
+              data-tier-chip
+              onClick={(e) => {
+                e.stopPropagation();
+                setManualTier(null);
+              }}
+              className="rounded-full border border-[#F4F2EC]/16 px-2.5 py-1 font-mono-tabular text-[9.5px] tracking-[0.12em] uppercase text-[#B8BDCB] hover:border-[#F4F2EC]/35 hover:text-[#F4F2EC] transition-colors cursor-pointer"
+            >
+              SYNC ALL
+            </button>
+          )}
         </div>
 
-        <span className="hidden xl:inline-block font-mono-tabular text-[9px] tracking-[0.14em] uppercase text-[#7E8598]">
-          AES-256-GCM
+        <span className="hidden md:inline-block font-mono-tabular text-[9.5px] tracking-[0.14em] uppercase text-[#868FA4]">
+          {manualTier !== null ? 'MANUAL ISOLATION' : 'SCROLL CHOREOGRAPHED'}
         </span>
       </div>
     </div>

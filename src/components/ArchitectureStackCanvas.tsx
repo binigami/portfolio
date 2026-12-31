@@ -488,7 +488,7 @@ export default function ArchitectureStackCanvas({
 
     let cancelled = false;
     let rafId = 0;
-    let isInView = true;
+    let isInView = false;
     let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
     let cleanupResources: (() => void) | null = null;
 
@@ -1154,8 +1154,12 @@ export default function ArchitectureStackCanvas({
           const visible = entries.some((entry) => entry.isIntersecting);
           if (visible === isInView) return;
           isInView = visible;
-          if (isInView) startLoop();
-          else stopLoop();
+          if (isInView) {
+            renderFrame(0.016);
+            startLoop();
+          } else {
+            stopLoop();
+          }
         },
         { threshold: 0.01 }
       );
@@ -1183,7 +1187,6 @@ export default function ArchitectureStackCanvas({
       reducedQuery.addEventListener('change', onReducedChange);
 
       handleResize();
-      startLoop();
 
       cleanupResources = () => {
         stopLoop();

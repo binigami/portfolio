@@ -608,7 +608,7 @@ const OrigamiEmblemCanvas = forwardRef<
 
     let cancelled = false;
     let rafId = 0;
-    let isInView = true;
+    let isInView = false;
     let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
     let cleanupResources: (() => void) | null = null;
 
@@ -1450,8 +1450,6 @@ const OrigamiEmblemCanvas = forwardRef<
       dragHost?.addEventListener('pointercancel', endDrag);
       document.addEventListener('visibilitychange', onVisibilityChange);
       reducedQuery.addEventListener('change', onReducedChange);
-
-      startLoop();
 
       cleanupResources = () => {
         stopLoop();
