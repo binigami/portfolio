@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <rect width="960" height="600" fill="#101217"/>
+  <g opacity="0.12" stroke="#F4F2EC" stroke-width="1">
+    <path d="M0 120H960M0 240H960M0 360H960M0 480H960"/>
+    <path d="M160 0V600M320 0V600M480 0V600M640 0V600M800 0V600"/>
+  </g>
+  <!-- Tier 1: Edge / Nginx TLS -->
+  <rect x="96" y="156" width="214" height="256" rx="12" fill="#151820" stroke="#FF4D1C" stroke-opacity="0.8" stroke-width="1.5"/>
+  <text x="203" y="204" fill="#FF4D1C" font-family="monospace" font-size="11" text-anchor="middle">TIER 01 // DMZ EDGE</text>
+  <text x="203" y="268" fill="#F4F2EC" font-family="monospace" font-size="16" text-anchor="middle">NGINX TLS</text>
+  <text x="203" y="298" fill="#8C93A4" font-family="monospace" font-size="11" text-anchor="middle">PUBLIC TERMINATION</text>
+  <rect x="132" y="340" width="142" height="36" rx="6" fill="#0C0E13" stroke="#F4F2EC" stroke-opacity="0.18"/>
+  <text x="203" y="362" fill="#D2D5DD" font-family="monospace" font-size="11" text-anchor="middle">UFW ALLOW 443</text>
+  <!-- Tier 2: App Tier -->
+  <rect x="374" y="156" width="214" height="256" rx="12" fill="#151820" stroke="#F4F2EC" stroke-opacity="0.28" stroke-width="1.5"/>
+  <text x="481" y="204" fill="#8C93A4" font-family="monospace" font-size="11" text-anchor="middle">TIER 02 // APP VM</text>
+  <text x="481" y="268" fill="#F4F2EC" font-family="monospace" font-size="16" text-anchor="middle">DOCKER</text>
+  <text x="481" y="298" fill="#8C93A4" font-family="monospace" font-size="11" text-anchor="middle">COMPOSE RUNTIME</text>
+  <rect x="410" y="340" width="142" height="36" rx="6" fill="#0C0E13" stroke="#F4F2EC" stroke-opacity="0.18"/>
+  <text x="481" y="362" fill="#D2D5DD" font-family="monospace" font-size="11" text-anchor="middle">INTERNAL VLAN</text>
+  <!-- Tier 3: Data Tier -->
+  <rect x="652" y="156" width="214" height="256" rx="12" fill="#151820" stroke="#F4F2EC" stroke-opacity="0.28" stroke-width="1.5"/>
+  <text x="759" y="204" fill="#8C93A4" font-family="monospace" font-size="11" text-anchor="middle">TIER 03 // DATA VM</text>
+  <text x="759" y="268" fill="#F4F2EC" font-family="monospace" font-size="16" text-anchor="middle">ENCRYPTED DB</text>
+  <text x="759" y="298" fill="#8C93A4" font-family="monospace" font-size="11" text-anchor="middle">ZERO PUBLIC ROUTE</text>
+  <rect x="688" y="340" width="142" height="36" rx="6" fill="#0C0E13" stroke="#FF4D1C" stroke-opacity="0.45"/>
+  <text x="759" y="362" fill="#FF4D1C" font-family="monospace" font-size="11" text-anchor="middle">STRICT UFW</text>
+  <!-- Firewall Barriers -->
+  <path d="M310 284H374M588 284H652" stroke="#FF4D1C" stroke-width="2"/>
+  <path d="M342 132V436M620 132V436" stroke="#FF4D1C" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <text x="96" y="534" fill="#6E7485" font-family="monospace" font-size="12" letter-spacing="2">05 // CN-PROJECT01 — ISOLATED THREE-TIER UBUNTU INFRASTRUCTURE</text>
+</svg>

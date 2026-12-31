@@ -1,0 +1,19 @@
+{
+  "enabled": false,
+  "mode": "procedural-fallback",
+  "note": "Drop WebP sequences into /public/frames/desktop/frame_0001.webp.. and /public/frames/mobile/frame_0001.webp.., set enabled=true and update frameCount to switch automatically from the procedural 3-phase renderer to frame playback.",
+  "desktop": {
+    "basePath": "/frames/desktop/frame_",
+    "extension": ".webp",
+    "padLength": 4,
+    "startIndex": 1,
+    "frameCount": 0
+  },
+  "mobile": {
+    "basePath": "/frames/mobile/frame_",
+    "extension": ".webp",
+    "padLength": 4,
+    "startIndex": 1,
+    "frameCount": 0
+  }
+}

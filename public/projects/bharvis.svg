@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <rect width="960" height="600" fill="#101217"/>
+  <g opacity="0.12" stroke="#F4F2EC" stroke-width="1">
+    <path d="M0 120H960M0 240H960M0 360H960M0 480H960"/>
+    <path d="M160 0V600M320 0V600M480 0V600M640 0V600M800 0V600"/>
+  </g>
+  <!-- Voice Waveform Ring -->
+  <circle cx="240" cy="285" r="108" stroke="#F4F2EC" stroke-opacity="0.18" stroke-width="1.5"/>
+  <circle cx="240" cy="285" r="76" stroke="#FF4D1C" stroke-opacity="0.65" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <g stroke="#F4F2EC" stroke-width="3" stroke-linecap="round">
+    <path d="M196 285V275M210 285V252M224 285V238M240 285V222M256 285V246M270 285V262M284 285V278"/>
+    <path d="M196 285V295M210 285V318M224 285V332M240 285V348M256 285V324M270 285V308M284 285V292" stroke="#FF4D1C"/>
+  </g>
+  <!-- 5-Tier Failover Waterfall -->
+  <g font-family="monospace" font-size="12">
+    <rect x="442" y="114" width="406" height="52" rx="8" fill="#151820" stroke="#FF4D1C" stroke-opacity="0.75"/>
+    <text x="466" y="145" fill="#F4F2EC">TIER 01 // PRIMARY CLOUD ROUTER</text>
+    <rect x="442" y="182" width="406" height="52" rx="8" fill="#151820" stroke="#F4F2EC" stroke-opacity="0.22"/>
+    <text x="466" y="213" fill="#D2D5DD">TIER 02–04 // FREE FALLBACK WATERFALL</text>
+    <rect x="442" y="250" width="406" height="52" rx="8" fill="#151820" stroke="#F4F2EC" stroke-opacity="0.22"/>
+    <text x="466" y="281" fill="#D2D5DD">TIER 05 // LOCAL OLLAMA RUNTIME</text>
+    <rect x="442" y="338" width="194" height="96" rx="8" fill="#0D0F14" stroke="#F4F2EC" stroke-opacity="0.18"/>
+    <text x="462" y="376" fill="#FF4D1C">SQLITE FTS5</text>
+    <text x="462" y="402" fill="#8C93A4">KNOWLEDGE GRAPH</text>
+    <rect x="654" y="338" width="194" height="96" rx="8" fill="#0D0F14" stroke="#F4F2EC" stroke-opacity="0.18"/>
+    <text x="674" y="376" fill="#F4F2EC">OCR RECALL</text>
+    <text x="674" y="402" fill="#8C93A4">URDU / EN VOICE</text>
+  </g>
+  <path d="M348 285H442" stroke="#FF4D1C" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="112" y="534" fill="#6E7485" font-family="monospace" font-size="12" letter-spacing="2">02 // B.H.A.R.V.I.S. — FAULT-TOLERANT LOCAL VOICE AI</text>
+</svg>
