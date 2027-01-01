@@ -19,7 +19,7 @@ export interface StoneSpec {
 
 export const STONE_SPECS: readonly StoneSpec[] = [
   {
-    projectId: 'start-up',
+    projectId: 'jugaad-os',
     nodeName: 'Soul Stone',
     label: 'Soul Stone',
     color: '#FF4D1C',
@@ -35,7 +35,7 @@ export const STONE_SPECS: readonly StoneSpec[] = [
     haloColor: '#38BDF8',
   },
   {
-    projectId: 'notch-site',
+    projectId: 'jugaad-os-web',
     nodeName: 'Mind Stone',
     label: 'Mind Stone',
     color: '#F59E0B',
@@ -43,7 +43,7 @@ export const STONE_SPECS: readonly StoneSpec[] = [
     haloColor: '#F59E0B',
   },
   {
-    projectId: 'asl-vision',
+    projectId: 'asl-communication',
     nodeName: 'Time Stone',
     label: 'Time Stone',
     color: '#10B981',
@@ -51,7 +51,7 @@ export const STONE_SPECS: readonly StoneSpec[] = [
     haloColor: '#10B981',
   },
   {
-    projectId: 'cn-project01',
+    projectId: 'bastion',
     nodeName: 'Power Stone',
     label: 'Power Stone',
     color: '#A855F7',
@@ -59,7 +59,7 @@ export const STONE_SPECS: readonly StoneSpec[] = [
     haloColor: '#A855F7',
   },
   {
-    projectId: 'project-06',
+    projectId: 'btbridge',
     nodeName: 'Reality Stone',
     label: 'Reality Stone',
     color: '#EF4444',

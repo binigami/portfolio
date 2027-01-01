@@ -2,14 +2,13 @@
 
 import { useRef } from 'react';
 import dynamic from 'next/dynamic';
-import Image from 'next/image';
 import { ArrowUpRight } from 'lucide-react';
 import { GitHubIcon } from '@/components/Icons';
 import Magnet from '@/components/Magnet';
 import NotchSandboxPreview from '@/components/NotchSandboxPreview';
-import SpotlightCard from '@/components/SpotlightCard';
+import ProjectVisualPreview from '@/components/ProjectVisualPreview';
 import { useTheme } from '@/components/ThemeProvider';
-import { featuredProducts, type Project, statusLabel } from '@/data/portfolio';
+import { featuredProducts, type Project } from '@/data/portfolio';
 import { ensureGsapRegistered, gsap, useGSAP } from '@/lib/gsap';
 
 const ContinuityStageCanvas = dynamic(
@@ -17,9 +16,9 @@ const ContinuityStageCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[#0A0C12]">
-        <span className="font-mono-tabular text-[10px] tracking-[0.18em] uppercase text-[#8A92A6]">
-          LOADING 3D CONTINUITY STAGE…
+      <div className="flex h-full w-full items-center justify-center bg-[#090B10]">
+        <span className="font-mono-tabular text-[10px] tracking-[0.16em] uppercase text-[#7E869B]">
+          LOADING STAGE…
         </span>
       </div>
     ),
@@ -30,10 +29,10 @@ interface ProductsSectionProps {
   onSelectProject: (project: Project) => void;
 }
 
-function viewportPathLabel(project: Project): string {
-  if (project.id === 'start-up') return 'sys://start-up.continuity';
-  if (project.id === 'notch-site') return 'ssg://notch-site.islands';
-  return `sys://${project.id}.arch`;
+function stageEyebrow(project: Project): string {
+  if (project.id === 'jugaad-os') return '01 / FLAGSHIP';
+  if (project.id === 'jugaad-os-web') return '02 / WEB SHOWCASE';
+  return `${project.index} / ${project.category.toUpperCase()}`;
 }
 
 export default function ProductsSection({
@@ -56,13 +55,13 @@ export default function ProductsSection({
         .querySelectorAll<HTMLElement>('[data-product-stage]')
         .forEach((stageEl) => {
           gsap.from(stageEl, {
-            y: 34,
+            y: 30,
             opacity: 0,
-            duration: 0.72,
+            duration: 0.68,
             ease: 'power3.out',
             scrollTrigger: {
               trigger: stageEl,
-              start: 'top 84%',
+              start: 'top 85%',
               once: true,
             },
           });
@@ -76,24 +75,22 @@ export default function ProductsSection({
       id="products"
       ref={sectionRef}
       data-theme-surface={theme}
-      className="relative w-full scroll-mt-24 bg-[var(--surface)] text-[var(--ink)] border-t border-[var(--hairline)] pt-32 pb-24 md:pt-40 sm:pb-32 overflow-x-clip"
+      className="relative w-full scroll-mt-24 bg-[var(--surface)] text-[var(--ink)] border-t border-[var(--hairline)] pt-28 pb-24 md:pt-36 sm:pb-32 overflow-x-clip"
     >
       {/* Subtle architectural hairline backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-arch-grid opacity-45"
+        className="pointer-events-none absolute inset-0 bg-arch-grid opacity-40"
       />
 
       <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-10">
-        {/* Clear, unclipped Section Header */}
+        {/* Disciplined Hardware-Style Section Header */}
         <div className="flex flex-col gap-5 border-b border-[var(--hairline)] pb-10 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 font-mono-tabular text-[11px] tracking-[0.18em] uppercase text-[var(--ink-muted)]">
               <span className="font-semibold text-[#FF4D1C]">05</span>
               <span>/</span>
-              <span>FLAGSHIP PRODUCTS</span>
-              <span className="opacity-35">·</span>
-              <span>0{featuredProducts.length} CINEMA STAGES</span>
+              <span>PRODUCT SURFACES</span>
             </div>
             <h2 className="font-display text-[clamp(2.8rem,5.5vw,4.75rem)] uppercase leading-[0.92] text-[var(--ink)]">
               Product Surfaces
@@ -101,212 +98,152 @@ export default function ProductsSection({
           </div>
 
           <p className="max-w-md text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-            Independent software products and dedicated web showcases engineered
-            for native speed and clean architectural separation.
+            Native Windows desktop runtime and decoupled static storefront—built
+            for predictable memory ceilings, encrypted local continuity, and
+            fast first paint.
           </p>
         </div>
 
-        {/* Two Full-Width Stacked Cinema Showcase Modules */}
-        <div className="mt-10 flex flex-col gap-8 lg:gap-10">
+        {/* Two Clean Architectural Stages (Zero Fake Window Chrome) */}
+        <div className="mt-12 flex flex-col gap-12 lg:gap-16">
           {featuredProducts.map((product, idx) => {
-            // Stage 01: Panoramic 3D Viewport Left (7-8 cols) + Spec Rail Right (4-5 cols)
-            // Stage 02: Spec Rail Left (4-5 cols) + Living Desktop Viewport Right (7-8 cols)
             const reverseOnDesktop = idx % 2 === 1;
+            const specs = product.architectureHighlights.slice(0, 3);
 
             return (
-              <div key={product.id} data-product-stage>
-                <SpotlightCard
-                  theme={theme}
-                  spotlightColor="#FF4D1C"
-                  intensity={0.14}
-                  borderGlow={0.85}
-                  shape="beam"
-                  spotlightSize={520}
-                  className="group/card overflow-hidden rounded-2xl"
+              <article
+                key={product.id}
+                data-product-stage
+                className="grid grid-cols-1 gap-8 rounded-2xl border border-black/10 dark:border-white/10 bg-[var(--surface-card)]/75 p-4 sm:p-6 lg:grid-cols-12 lg:items-stretch lg:gap-10 lg:p-7"
+              >
+                {/* Clean Ultra-Thin Hairline Interactive Viewport (7-8 Cols) */}
+                <div
+                  className={`lg:col-span-7 xl:col-span-8 flex flex-col ${
+                    reverseOnDesktop ? 'order-1 lg:order-2' : 'order-1'
+                  }`}
                 >
-                  <div className="grid grid-cols-1 lg:grid-cols-12">
-                    {/* Panoramic Live Showcase Viewport (7-8 Columns) */}
-                    <div
-                      className={`p-4 sm:p-6 lg:col-span-7 xl:col-span-8 flex flex-col ${
-                        reverseOnDesktop
-                          ? 'order-1 lg:order-2 lg:pl-0'
-                          : 'order-1 lg:pr-0'
-                      }`}
-                    >
-                      <div className="group/viewport relative flex flex-1 flex-col overflow-hidden rounded-xl border border-[var(--hairline-strong)] bg-[#0A0C12] shadow-[0_24px_56px_-28px_rgba(0,0,0,0.62)]">
-                        {/* Hardware Bezel Top Strip */}
-                        <div className="flex items-center justify-between border-b border-[#F4F2EC]/10 bg-[#12151C] px-4 py-2.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="h-2 w-2 rounded-full bg-[#FF4D1C]" />
-                            <span className="h-2 w-2 rounded-full bg-[#F4F2EC]/22" />
-                            <span className="h-2 w-2 rounded-full bg-[#F4F2EC]/22" />
-                          </div>
-                          <span className="truncate px-2 font-mono-tabular text-[10px] tracking-[0.14em] text-[#9AA0B0]">
-                            {viewportPathLabel(product)}
-                          </span>
-                          {product.metric ? (
-                            <span className="shrink-0 font-mono-tabular text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FF4D1C]">
-                              {product.metric.value} {product.metric.label}
-                            </span>
-                          ) : (
-                            <span className="w-4" />
-                          )}
-                        </div>
-
-                        {/* Panoramic Interactive Stage Height */}
-                        <div className="relative h-[370px] sm:h-[430px] lg:h-full lg:min-h-[480px] w-full overflow-hidden bg-[#0A0C12]">
-                          {product.id === 'start-up' ? (
-                            <ContinuityStageCanvas theme={theme} />
-                          ) : product.id === 'notch-site' ? (
-                            <NotchSandboxPreview theme={theme} />
-                          ) : product.image ? (
-                            <div
-                              onClick={() => onSelectProject(product)}
-                              data-cursor="VIEW CASE ↗"
-                              className="relative h-full w-full cursor-pointer"
-                            >
-                              <Image
-                                src={product.image}
-                                alt={`${product.title} architecture schematic`}
-                                fill
-                                sizes="(max-width: 1024px) 92vw, 900px"
-                                className="object-cover"
-                              />
-                            </div>
-                          ) : null}
-
-                          {/* Subtle Ember top-edge sheen on viewport hover */}
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-gradient-to-r from-transparent via-[#FF4D1C]/80 to-transparent opacity-0 transition-opacity duration-300 group-hover/viewport:opacity-100"
-                          />
-                        </div>
+                  <div className="relative h-[360px] sm:h-[430px] lg:h-full lg:min-h-[470px] w-full overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-[#090B10]">
+                    {product.id === 'jugaad-os' ? (
+                      <ContinuityStageCanvas theme={theme} />
+                    ) : product.id === 'jugaad-os-web' ? (
+                      <NotchSandboxPreview theme={theme} />
+                    ) : (
+                      <div
+                        onClick={() => onSelectProject(product)}
+                        className="h-full w-full cursor-pointer"
+                      >
+                        <ProjectVisualPreview project={product} />
                       </div>
-                    </div>
-
-                    {/* Crisp Editorial Spec & CTA Rail (4-5 Columns) */}
-                    <div
-                      className={`flex flex-col justify-between p-6 sm:p-8 lg:col-span-5 xl:col-span-4 ${
-                        reverseOnDesktop ? 'order-2 lg:order-1' : 'order-2'
-                      }`}
-                    >
-                      <div className="space-y-6">
-                        {/* Stage Index / Status / Year Metadata */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-4">
-                          <span className="inline-flex items-center gap-2 font-mono-tabular text-[11px] font-semibold tracking-[0.15em] uppercase text-[#FF4D1C]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
-                            {product.index} {'//'} {statusLabel(product)}
-                          </span>
-
-                          <div className="flex items-center gap-2 font-mono-tabular text-[10px] tracking-[0.14em] uppercase">
-                            <span className="rounded-full border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-0.5 text-[var(--ink-secondary)]">
-                              {product.category}
-                            </span>
-                            <span className="text-[var(--ink-muted)]">
-                              {product.year}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Product Title & Editorial Summary */}
-                        <div className="space-y-2.5">
-                          <h3 className="font-display text-4xl sm:text-[3.35rem] uppercase leading-[0.92] text-[var(--ink)] transition-colors duration-200 group-hover/card:text-[#FF4D1C]">
-                            {product.title}
-                          </h3>
-                          <p className="text-sm font-medium text-[var(--ink-muted)]">
-                            {product.subtitle}
-                          </p>
-                          <p className="pt-1 text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                            {product.summary}
-                          </p>
-                        </div>
-
-                        {/* Full Architecture Highlights */}
-                        <ul className="space-y-2.5 border-t border-[var(--hairline)] pt-5">
-                          {product.architectureHighlights.map((item) => (
-                            <li
-                              key={item}
-                              className="flex items-start gap-2.5 text-xs sm:text-[13px] leading-relaxed text-[var(--ink-secondary)]"
-                            >
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF4D1C]" />
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-
-                        {/* Complete Tech Stack Badges */}
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {product.stack.map((tech) => (
-                            <span
-                              key={tech}
-                              className="rounded-md border border-[var(--hairline)] bg-[var(--chip-bg)] px-2.5 py-1 font-mono-tabular text-[10px] text-[var(--ink-secondary)]"
-                            >
-                              {tech}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Aligned Footer CTA Strip */}
-                      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-5">
-                        <Magnet padding={20} magnetStrength={4} maxOffset={7}>
-                          <button
-                            type="button"
-                            onClick={() => onSelectProject(product)}
-                            data-cursor="VIEW CASE ↗"
-                            className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-invert)] px-4 py-2.5 font-mono-tabular text-[11px] font-semibold tracking-[0.12em] uppercase text-[var(--ink-invert)] transition-colors hover:bg-[#FF4D1C] hover:text-[#F4F2EC] cursor-pointer"
-                          >
-                            <span>Inspect System</span>
-                            <ArrowUpRight
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                          </button>
-                        </Magnet>
-
-                        <div className="flex items-center gap-2.5">
-                          {product.liveUrl ? (
-                            <Magnet padding={18} magnetStrength={4} maxOffset={6}>
-                              <a
-                                href={product.liveUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                data-cursor="VISIT ↗"
-                                className="inline-flex items-center gap-1.5 rounded-full bg-[#FF4D1C] px-4 py-2.5 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.12em] text-[#F4F2EC] transition-opacity hover:opacity-90"
-                              >
-                                <span>Live</span>
-                                <ArrowUpRight
-                                  className="h-3.5 w-3.5"
-                                  aria-hidden="true"
-                                />
-                              </a>
-                            </Magnet>
-                          ) : null}
-
-                          {product.githubUrl ? (
-                            <Magnet padding={18} magnetStrength={4} maxOffset={6}>
-                              <a
-                                href={product.githubUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                data-cursor="VISIT ↗"
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 py-2.5 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C]"
-                              >
-                                <GitHubIcon className="h-3.5 w-3.5" />
-                                <span>GitHub</span>
-                                <ArrowUpRight
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                              </a>
-                            </Magnet>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </div>
-                </SpotlightCard>
-              </div>
+                </div>
+
+                {/* Stripped-Down Linear / Apple-Style Editorial Rail (4-5 Cols) */}
+                <div
+                  className={`flex flex-col justify-between py-1 sm:py-2 lg:col-span-5 xl:col-span-4 ${
+                    reverseOnDesktop ? 'order-2 lg:order-1' : 'order-2'
+                  }`}
+                >
+                  <div className="space-y-6">
+                    {/* Eyebrow + Year */}
+                    <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-4 font-mono-tabular text-[11px] tracking-[0.16em] uppercase">
+                      <span className="inline-flex items-center gap-2 font-semibold text-[#FF4D1C]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
+                        <span>{stageEyebrow(product)}</span>
+                      </span>
+                      <span className="text-[var(--ink-muted)]">
+                        {product.year}
+                      </span>
+                    </div>
+
+                    {/* Title, Subtitle & Tight 2-Line Senior Pitch */}
+                    <div className="space-y-2.5">
+                      <h3 className="font-display text-4xl sm:text-[3.35rem] uppercase leading-[0.92] text-[var(--ink)]">
+                        {product.title}
+                      </h3>
+                      <p className="text-sm font-medium text-[var(--ink-muted)]">
+                        {product.subtitle}
+                      </p>
+                      <p className="pt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                        {product.summary}
+                      </p>
+                    </div>
+
+                    {/* 3 Crisp Single-Line Engineering Specs */}
+                    <ul className="space-y-2.5 border-t border-[var(--hairline)] pt-5">
+                      {specs.map((spec) => (
+                        <li
+                          key={spec}
+                          className="flex items-start gap-2.5 text-xs sm:text-[13px] leading-snug text-[var(--ink-secondary)]"
+                        >
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF4D1C]" />
+                          <span>{spec}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {/* Single Clean 1-Line Monospace Stack */}
+                    <p className="border-t border-[var(--hairline-subtle)] pt-4 font-mono-tabular text-[11px] tracking-[0.06em] text-[var(--ink-muted)]">
+                      {product.stack.join(' · ')}
+                    </p>
+                  </div>
+
+                  {/* Aligned Editorial Action Row */}
+                  <div className="mt-8 flex flex-wrap items-center gap-2.5 border-t border-[var(--hairline)] pt-5">
+                    {product.liveUrl ? (
+                      <Magnet padding={18} magnetStrength={4} maxOffset={6}>
+                        <a
+                          href={product.liveUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          data-cursor="VISIT ↗"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-invert)] px-4 py-2.5 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-invert)] transition-colors hover:bg-[#FF4D1C] hover:text-[#F4F2EC]"
+                        >
+                          <span>Live Site</span>
+                          <ArrowUpRight
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      </Magnet>
+                    ) : null}
+
+                    {product.githubUrl ? (
+                      <Magnet padding={18} magnetStrength={4} maxOffset={6}>
+                        <a
+                          href={product.githubUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          data-cursor="VISIT ↗"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface)] px-4 py-2.5 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C]"
+                        >
+                          <GitHubIcon className="h-3.5 w-3.5" />
+                          <span>GitHub</span>
+                          <ArrowUpRight
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      </Magnet>
+                    ) : null}
+
+                    <Magnet padding={18} magnetStrength={4} maxOffset={6}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectProject(product)}
+                        data-cursor="VIEW CASE ↗"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline)] px-3.5 py-2.5 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)] transition-colors hover:border-[var(--hairline-strong)] hover:text-[var(--ink)] cursor-pointer"
+                      >
+                        <span>Inspect</span>
+                        <ArrowUpRight
+                          className="h-3 w-3"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </Magnet>
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>

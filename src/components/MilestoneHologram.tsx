@@ -2,9 +2,9 @@
 
 /*
  * Bespoke animated micro-SVG telemetry visuals for Section 02 / ABOUT:
- * 1. itu-bscs     -> Isometric 4-node systems matrix (ITU // CS-CORE)
- * 2. xr-hackathon -> 21-point ASL hand-skeleton wireframe (ASL // ENSEMBLE)
- * 3. coderush-26  -> Kinetic code-diff & live benchmark waveform visualizer (COMP // 2026)
+ * 1. itu-bscs       -> Isometric 4-node systems matrix (ITU // CS-CORE)
+ * 2. xr-hackathon   -> 21-point ASL hand-skeleton wireframe (ASL // FLUTTER + ENSEMBLE)
+ * 3. jugaad-os-lead -> Jugaad OS desktop-to-Android encrypted continuity schematic (JUGAAD OS // CONTINUITY)
  */
 
 interface HologramGraphicProps {
@@ -62,8 +62,6 @@ const HAND_BONES: Array<[number, number]> = [
 
 const HAND_TIPS = new Set([4, 8, 12, 16, 20]);
 
-const WAVEFORM_BARS = [24, 48, 36, 72, 58, 92, 64, 82, 42, 68, 86, 52, 34, 60];
-
 export function MilestoneHologramGraphic({
   milestoneId,
 }: HologramGraphicProps) {
@@ -71,9 +69,9 @@ export function MilestoneHologramGraphic({
     return (
       <div className="relative flex h-full w-full flex-col justify-between">
         <div className="flex items-center justify-between font-mono-tabular text-[9.5px] tracking-[0.15em] uppercase">
-          <span className="inline-flex items-center gap-1.5 text-[#FF4D1C] font-semibold">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C] animate-pulse" />
-            ASL // ENSEMBLE
+          <span className="inline-flex items-center gap-1.5 text-[#10B981] font-semibold">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
+            ASL // ON-DEVICE
           </span>
           <span className="text-[#8E96AA]">21 LANDMARKS</span>
         </div>
@@ -105,8 +103,8 @@ export function MilestoneHologramGraphic({
             {/* Palm wireframe polygon */}
             <polygon
               points="130,122 108,77 127,73 146,76 163,86"
-              fill="rgba(255, 77, 28, 0.1)"
-              stroke="rgba(255, 77, 28, 0.32)"
+              fill="rgba(16, 185, 129, 0.12)"
+              stroke="rgba(16, 185, 129, 0.42)"
               strokeWidth="1"
             />
 
@@ -136,7 +134,7 @@ export function MilestoneHologramGraphic({
                       cx={x}
                       cy={y}
                       r="6.2"
-                      fill="rgba(255, 77, 28, 0.28)"
+                      fill="rgba(16, 185, 129, 0.28)"
                       className="animate-holo-pulse"
                       style={{ animationDelay: `${idx * 60}ms` }}
                     />
@@ -145,7 +143,7 @@ export function MilestoneHologramGraphic({
                     cx={x}
                     cy={y}
                     r={isTip ? 3.1 : idx === 0 ? 3.3 : 2.2}
-                    fill={isTip || idx === 0 ? '#FF4D1C' : '#F4F2EC'}
+                    fill={isTip || idx === 0 ? '#10B981' : '#F4F2EC'}
                     stroke="#0A0D14"
                     strokeWidth="0.9"
                   />
@@ -156,86 +154,292 @@ export function MilestoneHologramGraphic({
         </svg>
 
         <div className="flex items-center justify-between border-t border-[#F4F2EC]/10 pt-2 font-mono-tabular text-[9px] tracking-[0.13em] uppercase text-[#8E96AA]">
-          <span>EFFNETV2-S + MOBILENETV2</span>
+          <span>EFFNETV2-S · FLUTTER</span>
           <span className="text-[#F4F2EC]">1ST PLACE</span>
         </div>
       </div>
     );
   }
 
-  if (milestoneId === 'coderush-26') {
-    const diffLines = [
-      { sign: '+', text: 'fn solve_dag(g: &Graph)', tone: 'text-[#FF4D1C]' },
-      { sign: '-', text: '  scan_naive(nodes);', tone: 'text-[#737B8E]' },
-      { sign: '+', text: '  topo_heap(nodes, k);', tone: 'text-[#F4F2EC]' },
-      { sign: '+', text: 'assert!(p99_ms < 8.0);', tone: 'text-[#38BDF8]' },
-      { sign: '✓', text: '48/48 SUITE · PASS', tone: 'text-[#FF4D1C]' },
-      { sign: '+', text: 'fn solve_dag(g: &Graph)', tone: 'text-[#FF4D1C]' },
-      { sign: '-', text: '  scan_naive(nodes);', tone: 'text-[#737B8E]' },
-      { sign: '+', text: '  topo_heap(nodes, k);', tone: 'text-[#F4F2EC]' },
-    ];
-
+  if (milestoneId === 'jugaad-os-lead') {
     return (
-      <div className="relative flex h-full w-full flex-col justify-between gap-2">
+      <div className="relative flex h-full w-full flex-col justify-between">
         <div className="flex items-center justify-between font-mono-tabular text-[9.5px] tracking-[0.15em] uppercase">
           <span className="inline-flex items-center gap-1.5 text-[#FF4D1C] font-semibold">
             <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C] animate-pulse" />
-            COMP // 2026
+            JUGAAD OS // LINK
           </span>
-          <span className="text-[#8E96AA]">BENCHMARK LIVE</span>
+          <span className="text-[#8E96AA]">AES-256-GCM</span>
         </div>
 
-        {/* Kinetic Code-Diff Terminal */}
-        <div className="relative h-[78px] overflow-hidden rounded-lg border border-[#F4F2EC]/10 bg-[#07090F] px-2.5 py-1.5 font-mono-tabular text-[9.5px] leading-[1.68]">
-          <div className="animate-holo-code space-y-0.5">
-            {diffLines.map((line, i) => (
-              <div key={i} className="flex items-center gap-2 whitespace-nowrap">
-                <span className={`w-2.5 shrink-0 font-semibold ${line.tone}`}>
-                  {line.sign}
-                </span>
-                <span className={line.tone}>{line.text}</span>
-              </div>
-            ))}
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-[#07090F] to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-3.5 bg-gradient-to-t from-[#07090F] to-transparent"
-          />
-        </div>
-
-        {/* Benchmark Waveform Visualizer */}
-        <div
+        <svg
+          viewBox="0 0 260 132"
+          className="h-[120px] w-full overflow-visible"
           aria-hidden="true"
-          className="flex h-7 items-end justify-between gap-1 rounded-md border border-[#F4F2EC]/8 bg-[#07090F]/80 px-2 py-1"
         >
-          {WAVEFORM_BARS.map((pct, i) => (
-            <span
-              key={i}
-              className="flex-1 rounded-full animate-holo-pulse"
-              style={{
-                height: `${pct}%`,
-                backgroundColor:
-                  i === 5 || i === 10
-                    ? '#FF4D1C'
-                    : i % 3 === 0
-                      ? 'rgba(56, 189, 248, 0.72)'
-                      : 'rgba(244, 242, 236, 0.28)',
-                animationDelay: `${i * 110}ms`,
-              }}
-            />
-          ))}
-        </div>
+          {/* Subtle telemetry floor baseline */}
+          <line
+            x1="16"
+            y1="112"
+            x2="244"
+            y2="112"
+            stroke="rgba(244,242,236,0.1)"
+            strokeDasharray="2 4"
+          />
 
-        <div className="flex items-center justify-between border-t border-[#F4F2EC]/10 pt-1.5 font-mono-tabular text-[9px] tracking-[0.13em] uppercase text-[#8E96AA]">
-          <span>SYSTEMS PROTOTYPING</span>
-          <span className="inline-flex items-center gap-1 text-[#F4F2EC]">
-            <span>OK</span>
-            <span className="inline-block h-2 w-1.5 bg-[#FF4D1C] animate-pulse" />
-          </span>
+          {/* LEFT: Windows 11 Desktop Shell with Top-Edge Pill & Segmented Taskbar */}
+          <g>
+            <rect
+              x="16"
+              y="26"
+              width="98"
+              height="68"
+              rx="6"
+              fill="#111622"
+              stroke="rgba(244,242,236,0.42)"
+              strokeWidth="1.2"
+            />
+            {/* Living Top-Edge Pill HUD */}
+            <rect
+              x="47"
+              y="30"
+              width="36"
+              height="6"
+              rx="3"
+              fill="#FF4D1C"
+            />
+            {/* Modular desktop surface cards */}
+            <rect
+              x="24"
+              y="43"
+              width="40"
+              height="32"
+              rx="3"
+              fill="rgba(244,242,236,0.05)"
+              stroke="rgba(244,242,236,0.16)"
+              strokeWidth="0.8"
+            />
+            <rect
+              x="68"
+              y="43"
+              width="38"
+              height="15"
+              rx="3"
+              fill="rgba(255,77,28,0.14)"
+              stroke="rgba(255,77,28,0.52)"
+              strokeWidth="0.8"
+            />
+            <rect
+              x="68"
+              y="61"
+              width="38"
+              height="14"
+              rx="3"
+              fill="rgba(244,242,236,0.04)"
+              stroke="rgba(244,242,236,0.14)"
+              strokeWidth="0.8"
+            />
+            {/* Segmented Floating Glass Taskbar */}
+            <rect
+              x="36"
+              y="84"
+              width="58"
+              height="5"
+              rx="2.5"
+              fill="rgba(244,242,236,0.2)"
+            />
+            <rect
+              x="59"
+              y="85.2"
+              width="12"
+              height="2.6"
+              rx="1.3"
+              fill="#FF4D1C"
+            />
+            {/* Stand */}
+            <line
+              x1="54"
+              y1="94"
+              x2="76"
+              y2="94"
+              stroke="rgba(244,242,236,0.38)"
+              strokeWidth="2"
+            />
+            <line
+              x1="44"
+              y1="100"
+              x2="86"
+              y2="100"
+              stroke="rgba(244,242,236,0.26)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <text
+              x="65"
+              y="18"
+              textAnchor="middle"
+              fill="#CFD5E2"
+              fontSize="7.5"
+              fontFamily="ui-monospace, SFMono-Regular, monospace"
+              letterSpacing="0.12em"
+            >
+              WIN32 SHELL
+            </text>
+          </g>
+
+          {/* CENTER: 3 Encrypted PC <-> Android Failover Transport Arcs */}
+          <g fill="none" strokeLinecap="round">
+            {/* Tier 1: Wi-Fi LAN */}
+            <path
+              d="M 114 44 Q 154 18 194 42"
+              stroke="#FF4D1C"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+              className="animate-holo-dash"
+            />
+            {/* Tier 2: BT RFCOMM */}
+            <path
+              d="M 114 60 Q 154 58 194 60"
+              stroke="#38BDF8"
+              strokeWidth="1.25"
+              strokeDasharray="3 4"
+              className="animate-holo-dash"
+            />
+            {/* Tier 3: USB ADB */}
+            <path
+              d="M 114 76 Q 154 98 194 78"
+              stroke="rgba(244,242,236,0.45)"
+              strokeWidth="1.15"
+              strokeDasharray="3 5"
+              className="animate-holo-dash"
+            />
+          </g>
+
+          {/* Center Encryption Node */}
+          <g>
+            <circle
+              cx="154"
+              cy="60"
+              r="14"
+              fill="#0A0D14"
+              stroke="rgba(255,77,28,0.68)"
+              strokeWidth="1.1"
+            />
+            <circle
+              cx="154"
+              cy="60"
+              r="18"
+              fill="rgba(255,77,28,0.12)"
+              className="animate-holo-pulse"
+            />
+            <text
+              x="154"
+              y="62.5"
+              textAnchor="middle"
+              fill="#F4F2EC"
+              fontSize="6.8"
+              fontFamily="ui-monospace, SFMono-Regular, monospace"
+              fontWeight="700"
+              letterSpacing="0.06em"
+            >
+              GCM
+            </text>
+          </g>
+
+          {/* RIGHT: Paired Android Continuity Node */}
+          <g>
+            <rect
+              x="194"
+              y="26"
+              width="48"
+              height="74"
+              rx="8"
+              fill="#111622"
+              stroke="rgba(244,242,236,0.45)"
+              strokeWidth="1.2"
+            />
+            <rect
+              x="210"
+              y="30"
+              width="16"
+              height="3.5"
+              rx="1.75"
+              fill="#FF4D1C"
+            />
+            <rect
+              x="201"
+              y="40"
+              width="34"
+              height="20"
+              rx="3"
+              fill="rgba(255,77,28,0.14)"
+              stroke="rgba(255,77,28,0.48)"
+              strokeWidth="0.8"
+            />
+            <line
+              x1="206"
+              y1="48"
+              x2="226"
+              y2="48"
+              stroke="#F4F2EC"
+              strokeOpacity="0.65"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <line
+              x1="206"
+              y1="54"
+              x2="219"
+              y2="54"
+              stroke="#FF4D1C"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <rect
+              x="201"
+              y="66"
+              width="15"
+              height="16"
+              rx="2.5"
+              fill="rgba(244,242,236,0.06)"
+              stroke="rgba(244,242,236,0.16)"
+              strokeWidth="0.8"
+            />
+            <rect
+              x="220"
+              y="66"
+              width="15"
+              height="16"
+              rx="2.5"
+              fill="rgba(244,242,236,0.06)"
+              stroke="rgba(244,242,236,0.16)"
+              strokeWidth="0.8"
+            />
+            <rect
+              x="210"
+              y="91"
+              width="16"
+              height="2.5"
+              rx="1.25"
+              fill="rgba(244,242,236,0.34)"
+            />
+            <text
+              x="218"
+              y="18"
+              textAnchor="middle"
+              fill="#CFD5E2"
+              fontSize="7.5"
+              fontFamily="ui-monospace, SFMono-Regular, monospace"
+              letterSpacing="0.12em"
+            >
+              ANDROID
+            </text>
+          </g>
+        </svg>
+
+        <div className="flex items-center justify-between border-t border-[#F4F2EC]/10 pt-2 font-mono-tabular text-[9px] tracking-[0.13em] uppercase text-[#8E96AA]">
+          <span>LAN · RFCOMM · USB ADB</span>
+          <span className="text-[#F4F2EC]">RUST / TAURI</span>
         </div>
       </div>
     );
@@ -361,7 +565,7 @@ export function MilestoneMobileBadge({ milestoneId }: HologramGraphicProps) {
     return (
       <svg
         viewBox="0 0 24 24"
-        className="h-4 w-4 text-[#FF4D1C]"
+        className="h-4 w-4 text-[#10B981]"
         fill="none"
         aria-hidden="true"
       >
@@ -380,7 +584,7 @@ export function MilestoneMobileBadge({ milestoneId }: HologramGraphicProps) {
     );
   }
 
-  if (milestoneId === 'coderush-26') {
+  if (milestoneId === 'jugaad-os-lead') {
     return (
       <svg
         viewBox="0 0 24 24"
@@ -389,20 +593,28 @@ export function MilestoneMobileBadge({ milestoneId }: HologramGraphicProps) {
         aria-hidden="true"
       >
         <rect
-          x="3"
-          y="4.5"
-          width="18"
-          height="15"
-          rx="2.5"
+          x="2.5"
+          y="5.5"
+          width="11"
+          height="9"
+          rx="1.5"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        />
+        <rect
+          x="16.5"
+          y="6.5"
+          width="5"
+          height="11"
+          rx="1.2"
           stroke="currentColor"
           strokeWidth="1.4"
         />
         <path
-          d="M7 10l2.5 2-2.5 2M12.5 14h4.5"
+          d="M13.5 10h3"
           stroke="currentColor"
           strokeWidth="1.5"
           strokeLinecap="round"
-          strokeLinejoin="round"
         />
       </svg>
     );

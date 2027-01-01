@@ -1,26 +1,24 @@
 'use client';
 
 /*
- * Scroll-Morphing Living Desktop Simulator for Section 05 / PRODUCT SURFACES (Stage 02: NOTCH SITE).
- * Automatically scrubs through Idle Dot -> NOW PLAYING -> FOCUS TIMER / QUICK DROP -> EMBER GLASS skin glow
- * via ScrollTrigger, and hands immediate manual control to the visitor upon clicking any tab or skin swatch.
+ * Interactive Top-Edge Pill Sandbox for Section 05 / PRODUCT SURFACES (Stage 02: JUGAAD OS WEB).
+ * Mirrors the real Jugaad OS HUD modules (SHELF, CLIPBOARD, OCR / SNIP, FOCUS, SKINS) plus a
+ * miniature preview of the segmented floating glass taskbar along the bottom rim.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
-  Music2,
-  Palette,
+  Clipboard,
   Pause,
   Play,
   RotateCcw,
-  Timer,
+  ScanText,
   Upload,
 } from 'lucide-react';
 import { ensureGsapRegistered, gsap, ScrollTrigger } from '@/lib/gsap';
 
-export type NotchMode = 'idle' | 'music' | 'timer' | 'drop' | 'skins';
-export type PlayableNotchMode = Exclude<NotchMode, 'idle'>;
+export type NotchMode = 'shelf' | 'clipboard' | 'ocr' | 'focus' | 'skins';
 export type NotchSkin = 'obsidian' | 'ember-glass' | 'alabaster';
 
 interface ModeSpec {
@@ -33,52 +31,53 @@ interface ModeSpec {
 }
 
 const ALL_MODES: Record<NotchMode, ModeSpec> = {
-  idle: {
-    id: 'idle',
-    label: 'IDLE',
-    shortLabel: 'IDLE',
-    width: 138,
-    height: 34,
-    radius: 17,
-  },
-  music: {
-    id: 'music',
-    label: 'NOW PLAYING',
-    shortLabel: 'PLAYING',
-    width: 324,
-    height: 58,
-    radius: 29,
-  },
-  timer: {
-    id: 'timer',
-    label: 'FOCUS TIMER',
-    shortLabel: 'TIMER',
-    width: 292,
-    height: 58,
-    radius: 29,
-  },
-  drop: {
-    id: 'drop',
-    label: 'QUICK DROP',
-    shortLabel: 'DROP',
-    width: 336,
-    height: 98,
+  shelf: {
+    id: 'shelf',
+    label: 'SHELF',
+    shortLabel: 'SHELF',
+    width: 344,
+    height: 92,
     radius: 24,
+  },
+  clipboard: {
+    id: 'clipboard',
+    label: 'CLIPBOARD',
+    shortLabel: 'CLIP',
+    width: 354,
+    height: 108,
+    radius: 24,
+  },
+  ocr: {
+    id: 'ocr',
+    label: 'OCR / SNIP',
+    shortLabel: 'OCR',
+    width: 352,
+    height: 96,
+    radius: 24,
+  },
+  focus: {
+    id: 'focus',
+    label: 'FOCUS',
+    shortLabel: 'FOCUS',
+    width: 300,
+    height: 60,
+    radius: 30,
   },
   skins: {
     id: 'skins',
     label: 'SKINS',
     shortLabel: 'SKINS',
-    width: 340,
-    height: 74,
+    width: 344,
+    height: 70,
     radius: 26,
   },
 };
 
 const PLAYABLE_MODES: ModeSpec[] = [
-  ALL_MODES.music,
-  ALL_MODES.timer,
-  ALL_MODES.drop,
+  ALL_MODES.shelf,
+  ALL_MODES.clipboard,
+  ALL_MODES.ocr,
+  ALL_MODES.focus,
   ALL_MODES.skins,
 ];
 
@@ -104,19 +103,19 @@ const SKINS: Record<NotchSkin, SkinVisual> = {
     textMuted: 'text-[#8C94A8]',
     controlBg: 'bg-[#F4F2EC]/10 hover:bg-[#F4F2EC]/18 text-[#F4F2EC]',
     glowGradient:
-      'radial-gradient(ellipse 68% 60% at 50% 18%, rgba(255, 77, 28, 0.24) 0%, rgba(255, 77, 28, 0.06) 52%, transparent 78%)',
+      'radial-gradient(ellipse 68% 58% at 50% 16%, rgba(255, 77, 28, 0.22) 0%, rgba(255, 77, 28, 0.05) 52%, transparent 78%)',
   },
   'ember-glass': {
     id: 'ember-glass',
-    label: 'Ember Glass',
+    label: 'Ember',
     swatch: '#FF4D1C',
     pillClasses:
-      'bg-[linear-gradient(135deg,rgba(255,77,28,0.34),rgba(20,13,16,0.88))] border-[#FF4D1C]/65 backdrop-blur-xl shadow-[0_20px_46px_-10px_rgba(255,77,28,0.58),inset_0_1px_0_rgba(255,175,145,0.32)]',
+      'bg-[linear-gradient(135deg,rgba(255,77,28,0.34),rgba(20,13,16,0.9))] border-[#FF4D1C]/65 backdrop-blur-xl shadow-[0_20px_46px_-10px_rgba(255,77,28,0.55),inset_0_1px_0_rgba(255,175,145,0.3)]',
     textPrimary: 'text-[#FFF7F4]',
     textMuted: 'text-[#FFC2AE]',
     controlBg: 'bg-[#FF4D1C]/28 hover:bg-[#FF4D1C]/44 text-[#FFF7F4]',
     glowGradient:
-      'radial-gradient(ellipse 76% 68% at 50% 20%, rgba(255, 77, 28, 0.46) 0%, rgba(255, 110, 58, 0.16) 50%, transparent 80%)',
+      'radial-gradient(ellipse 76% 64% at 50% 18%, rgba(255, 77, 28, 0.42) 0%, rgba(255, 110, 58, 0.14) 50%, transparent 80%)',
   },
   alabaster: {
     id: 'alabaster',
@@ -128,7 +127,7 @@ const SKINS: Record<NotchSkin, SkinVisual> = {
     textMuted: 'text-[#596071]',
     controlBg: 'bg-[#0E1015]/10 hover:bg-[#0E1015]/18 text-[#0E1015]',
     glowGradient:
-      'radial-gradient(ellipse 70% 62% at 50% 18%, rgba(244, 242, 236, 0.25) 0%, rgba(255, 77, 28, 0.11) 48%, transparent 78%)',
+      'radial-gradient(ellipse 70% 60% at 50% 16%, rgba(244, 242, 236, 0.22) 0%, rgba(255, 77, 28, 0.1) 48%, transparent 78%)',
   },
 };
 
@@ -137,6 +136,11 @@ const SKIN_LIST: SkinVisual[] = [
   SKINS['ember-glass'],
   SKINS.alabaster,
 ];
+
+const CLIPBOARD_ITEMS = [
+  { id: 'clip-1', label: 'aes_gcm_seal(&key, &nonce)', meta: 'RUST · 4s ago' },
+  { id: 'clip-2', label: '192.168.1.14:47110 / LAN', meta: 'SOCKET · 2m ago' },
+] as const;
 
 const INITIAL_FOCUS_SECONDS = 25 * 60;
 
@@ -158,27 +162,22 @@ export default function NotchSandboxPreview({
   const pillShellRef = useRef<HTMLDivElement>(null);
   const pillContentRef = useRef<HTMLDivElement>(null);
   const ambientGlowRef = useRef<HTMLDivElement>(null);
-  const eqBarsRef = useRef<Array<HTMLSpanElement | null>>([]);
   const manualControlRef = useRef(false);
 
-  const [mode, setMode] = useState<NotchMode>('music');
+  const [mode, setMode] = useState<NotchMode>('shelf');
   const [skin, setSkin] = useState<NotchSkin>('obsidian');
-  const [isManual, setIsManual] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [shelfStaged, setShelfStaged] = useState(false);
+  const [copiedClipId, setCopiedClipId] = useState<string | null>(null);
+  const [ocrPinned, setOcrPinned] = useState(false);
   const [timerRunning, setTimerRunning] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(INITIAL_FOCUS_SECONDS - 142);
-  const [dropHovered, setDropHovered] = useState(false);
-  const [dropConfirmed, setDropConfirmed] = useState(false);
   const [clockLabel, setClockLabel] = useState('09:41');
 
   const claimManualControl = useCallback(() => {
-    if (!manualControlRef.current) {
-      manualControlRef.current = true;
-      setIsManual(true);
-    }
+    manualControlRef.current = true;
   }, []);
 
-  // Live desktop status bar clock
+  // Live taskbar clock
   useEffect(() => {
     const syncClock = () => {
       const now = new Date();
@@ -195,23 +194,30 @@ export default function NotchSandboxPreview({
     return () => window.clearInterval(id);
   }, []);
 
-  // Live ticking countdown when Focus Timer is active & running
+  // Live countdown when Focus mode is active
   useEffect(() => {
-    if (mode !== 'timer' || !timerRunning) return undefined;
+    if (mode !== 'focus' || !timerRunning) return undefined;
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : INITIAL_FOCUS_SECONDS));
     }, 1000);
     return () => window.clearInterval(id);
   }, [mode, timerRunning]);
 
-  // Reset Quick Drop confirmation flash
+  // Auto-reset shelf confirmation
   useEffect(() => {
-    if (!dropConfirmed) return undefined;
-    const id = window.setTimeout(() => setDropConfirmed(false), 2100);
+    if (!shelfStaged) return undefined;
+    const id = window.setTimeout(() => setShelfStaged(false), 2100);
     return () => window.clearTimeout(id);
-  }, [dropConfirmed]);
+  }, [shelfStaged]);
 
-  // Scroll-Driven 4-Stage Pill Choreography (Idle Dot -> Now Playing -> Focus/Drop -> Ember Glass)
+  // Auto-reset clipboard confirmation
+  useEffect(() => {
+    if (!copiedClipId) return undefined;
+    const id = window.setTimeout(() => setCopiedClipId(null), 1600);
+    return () => window.clearTimeout(id);
+  }, [copiedClipId]);
+
+  // Subtle scroll-driven tour until visitor clicks any module
   useEffect(() => {
     const root = rootRef.current;
     const pill = pillShellRef.current;
@@ -232,21 +238,17 @@ export default function NotchSandboxPreview({
     const applyScrollProgress = (p: number) => {
       if (manualControlRef.current) return;
 
-      let nextMode: NotchMode = 'idle';
+      let nextMode: NotchMode = 'shelf';
       let nextSkin: NotchSkin = 'obsidian';
 
       if (p < 0.25) {
-        nextMode = 'idle';
-        nextSkin = 'obsidian';
-      } else if (p < 0.55) {
-        nextMode = 'music';
-        nextSkin = 'obsidian';
-      } else if (p < 0.68) {
-        nextMode = 'timer';
-        nextSkin = 'obsidian';
-      } else if (p < 0.8) {
-        nextMode = 'drop';
-        nextSkin = 'obsidian';
+        nextMode = 'shelf';
+      } else if (p < 0.48) {
+        nextMode = 'clipboard';
+      } else if (p < 0.7) {
+        nextMode = 'ocr';
+      } else if (p < 0.85) {
+        nextMode = 'focus';
       } else {
         nextMode = 'skins';
         nextSkin = 'ember-glass';
@@ -264,9 +266,7 @@ export default function NotchSandboxPreview({
       trigger: root,
       start: 'top 82%',
       end: 'bottom 28%',
-      onUpdate: (self) => {
-        applyScrollProgress(self.progress);
-      },
+      onUpdate: (self) => applyScrollProgress(self.progress),
     });
 
     applyScrollProgress(st.progress);
@@ -276,7 +276,7 @@ export default function NotchSandboxPreview({
     };
   }, []);
 
-  // Springy GSAP Pill Morphing on every mode or skin change
+  // Springy GSAP Pill Morphing
   useEffect(() => {
     const pill = pillShellRef.current;
     const content = pillContentRef.current;
@@ -289,14 +289,13 @@ export default function NotchSandboxPreview({
     ).matches;
 
     const hostWidth = rootRef.current?.clientWidth || window.innerWidth;
-    const maxWidth = Math.min(spec.width, Math.max(220, hostWidth - 28));
+    const maxWidth = Math.min(spec.width, Math.max(240, hostWidth - 32));
 
     if (reduced) {
       gsap.set(pill, {
         width: maxWidth,
         height: spec.height,
         borderRadius: spec.radius,
-        y: 0,
       });
       if (content) gsap.set(content, { opacity: 1, y: 0 });
       return;
@@ -306,21 +305,20 @@ export default function NotchSandboxPreview({
       width: maxWidth,
       height: spec.height,
       borderRadius: spec.radius,
-      y: mode === 'idle' ? -4 : 0,
-      duration: 0.5,
-      ease: 'back.out(1.32)',
+      duration: 0.46,
+      ease: 'back.out(1.25)',
       overwrite: 'auto',
     });
 
     if (content) {
       gsap.fromTo(
         content,
-        { opacity: 0, y: 5 },
+        { opacity: 0, y: 4 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.28,
-          delay: 0.06,
+          duration: 0.25,
+          delay: 0.05,
           ease: 'power2.out',
           overwrite: 'auto',
         }
@@ -330,11 +328,11 @@ export default function NotchSandboxPreview({
     if (glow) {
       gsap.fromTo(
         glow,
-        { scale: 0.88, opacity: 0.6 },
+        { scale: 0.9, opacity: 0.65 },
         {
-          scale: mode === 'idle' ? 0.72 : mode === 'drop' ? 1.18 : 1.04,
-          opacity: mode === 'idle' ? 0.45 : 1,
-          duration: 0.5,
+          scale: 1.05,
+          opacity: 1,
+          duration: 0.45,
           ease: 'power3.out',
           overwrite: 'auto',
         }
@@ -342,71 +340,22 @@ export default function NotchSandboxPreview({
     }
   }, [mode, skin]);
 
-  // Animated Equalizer Bars for NOW PLAYING mode
-  useEffect(() => {
-    const bars = eqBarsRef.current.filter(
-      (el): el is HTMLSpanElement => Boolean(el)
-    );
-    if (mode !== 'music' || !bars.length) return undefined;
-
-    const reduced = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
-
-    if (reduced || !isPlaying) {
-      gsap.killTweensOf(bars);
-      gsap.to(bars, { scaleY: 0.28, duration: 0.25, ease: 'power2.out' });
-      return undefined;
-    }
-
-    const targets = [0.95, 0.52, 1.0, 0.68, 0.88];
-    const durations = [0.34, 0.48, 0.3, 0.42, 0.38];
-    const tweens = bars.map((bar, idx) =>
-      gsap.fromTo(
-        bar,
-        { scaleY: 0.22 },
-        {
-          scaleY: targets[idx % targets.length],
-          duration: durations[idx % durations.length],
-          repeat: -1,
-          yoyo: true,
-          ease: 'sine.inOut',
-          delay: idx * 0.065,
-        }
-      )
-    );
-
-    return () => {
-      tweens.forEach((tw) => tw.kill());
-    };
-  }, [mode, isPlaying, skin]);
-
   const activeSkin = SKINS[skin];
-  const activeModeSpec = ALL_MODES[mode];
   const timerProgress = 1 - secondsLeft / INITIAL_FOCUS_SECONDS;
 
   return (
     <div
       ref={rootRef}
       onClick={(e) => e.stopPropagation()}
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#0A0C12] select-none ${className}`}
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#090B10] select-none ${className}`}
     >
-      {/* Subtle architectural Swiss grid + atmospheric wallpaper mesh glow */}
+      {/* Subtle wallpaper depth wash */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-38"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(244,242,236,0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(244,242,236,0.055) 1px, transparent 1px)',
-          backgroundSize: '36px 36px',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-70"
+        className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 64% 48% at 22% 84%, rgba(56, 189, 248, 0.09) 0%, transparent 65%), radial-gradient(ellipse 60% 45% at 80% 78%, rgba(255, 77, 28, 0.1) 0%, transparent 65%)',
+            'radial-gradient(ellipse 64% 52% at 22% 84%, rgba(56, 189, 248, 0.07) 0%, transparent 65%), radial-gradient(ellipse 58% 48% at 78% 76%, rgba(255, 77, 28, 0.09) 0%, transparent 68%)',
         }}
       />
 
@@ -418,136 +367,168 @@ export default function NotchSandboxPreview({
         style={{ background: activeSkin.glowGradient }}
       />
 
-      {/* Wide Desktop OS Top Status Bar */}
-      <div className="relative z-10 flex items-center justify-between border-b border-[#F4F2EC]/8 bg-[#0E1118]/80 px-4 py-2 backdrop-blur-md">
-        <div className="flex items-center gap-2 font-mono-tabular text-[9.5px] tracking-[0.14em] uppercase text-[#9AA2B5]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
-          <span>START-UP OS</span>
-          <span className="hidden sm:inline opacity-35">·</span>
-          <span className="hidden sm:inline text-[#CFD5E2]">
-            SKIN: {activeSkin.label}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5 font-mono-tabular text-[9.5px] tracking-[0.14em] text-[#9AA2B5]">
-          <span className="hidden sm:inline uppercase text-[#FF4D1C]">
-            {isManual ? 'INTERACTIVE' : 'SCROLL PREVIEW'} · {activeModeSpec.shortLabel}
-          </span>
-          <span>{clockLabel}</span>
-        </div>
-      </div>
-
-      {/* Main Panoramic Desktop Canvas + Living Top-Edge Pill */}
-      <div className="relative z-[5] flex flex-1 flex-col items-center justify-between px-5 pt-4 pb-5">
-        {/* Top-Edge Bezel Anchor + Morphing Living Pill */}
+      {/* Main Desktop Stage: Top-Edge Pill HUD + Quiet Desktop Space */}
+      <div className="relative z-[5] flex flex-1 flex-col items-center justify-between px-5 pt-4 pb-16">
+        {/* Living Top-Edge Pill */}
         <div className="flex flex-col items-center">
           <div
-            aria-hidden="true"
-            className="h-1.5 w-14 rounded-b-full bg-[#F4F2EC]/14 -mt-4 mb-3"
-          />
-
-          <div
             ref={pillShellRef}
-            style={{ width: 324, height: 58, borderRadius: 29 }}
+            style={{ width: 344, height: 92, borderRadius: 24 }}
             className={`relative flex items-center justify-center overflow-hidden border transition-colors duration-300 ${activeSkin.pillClasses}`}
           >
             <div
               ref={pillContentRef}
-              className="flex h-full w-full items-center justify-between px-4"
+              className="flex h-full w-full items-center justify-between px-3.5"
             >
-              {/* MODE 0: COMPACT IDLE DOT */}
-              {mode === 'idle' && (
-                <div className="flex w-full items-center justify-center gap-2.5">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF4D1C] opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#FF4D1C]" />
-                  </span>
-                  <span
-                    className={`font-mono-tabular text-[9.5px] font-semibold tracking-[0.16em] uppercase ${activeSkin.textPrimary}`}
-                  >
-                    IDLE · READY
-                  </span>
-                </div>
-              )}
-
-              {/* MODE 1: NOW PLAYING */}
-              {mode === 'music' && (
-                <div className="flex w-full items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FF4D1C] text-[#F4F2EC] shadow-[0_0_16px_rgba(255,77,28,0.6)]">
-                      <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {/* MODULE 1: SHELF */}
+              {mode === 'shelf' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    claimManualControl();
+                    setShelfStaged(true);
+                  }}
+                  className={`flex h-[70px] w-full items-center justify-between gap-3 rounded-2xl border border-dashed px-3.5 text-left transition-all duration-200 cursor-pointer ${
+                    shelfStaged
+                      ? 'border-[#FF4D1C] bg-[#FF4D1C]/16'
+                      : skin === 'alabaster'
+                        ? 'border-[#0E1015]/22 bg-[#0E1015]/5 hover:border-[#FF4D1C]/70'
+                        : 'border-[#F4F2EC]/20 bg-[#F4F2EC]/4 hover:border-[#FF4D1C]/75'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF4D1C]/18 text-[#FF4D1C]">
+                      {shelfStaged ? (
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Upload className="h-4 w-4" aria-hidden="true" />
+                      )}
                     </span>
                     <div className="min-w-0 leading-tight">
                       <p
-                        className={`truncate font-mono-tabular text-[10.5px] font-semibold tracking-[0.1em] uppercase ${activeSkin.textPrimary}`}
+                        className={`truncate font-mono-tabular text-[10px] font-semibold tracking-[0.12em] uppercase ${activeSkin.textPrimary}`}
                       >
-                        LOCAL-FIRST ENGINE
+                        {shelfStaged ? 'STAGED · AES-256-GCM' : 'FILE SHELF'}
                       </p>
                       <p
-                        className={`truncate font-mono-tabular text-[9px] tracking-[0.08em] ${activeSkin.textMuted}`}
+                        className={`mt-1 truncate font-mono-tabular text-[9px] ${activeSkin.textMuted}`}
                       >
-                        {isPlaying ? 'Lossless · 48kHz' : 'Playback Paused'}
+                        {shelfStaged
+                          ? 'release_notes.pdf → Android LAN'
+                          : 'Click to stage encrypted PC ↔ phone drop'}
                       </p>
                     </div>
                   </div>
+                  <span className="shrink-0 rounded-full bg-[#FF4D1C] px-2 py-0.5 font-mono-tabular text-[8.5px] font-semibold uppercase tracking-[0.1em] text-[#F4F2EC]">
+                    {shelfStaged ? 'SENT' : 'DROP'}
+                  </span>
+                </button>
+              )}
 
-                  <div className="flex shrink-0 items-center gap-2.5">
-                    <div
-                      aria-hidden="true"
-                      className="flex h-4 items-end gap-[2.5px] px-0.5"
-                    >
-                      {[0, 1, 2, 3, 4].map((i) => (
+              {/* MODULE 2: CLIPBOARD */}
+              {mode === 'clipboard' && (
+                <div className="flex w-full flex-col gap-1.5 py-2">
+                  {CLIPBOARD_ITEMS.map((entry) => {
+                    const isCopied = copiedClipId === entry.id;
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => {
+                          claimManualControl();
+                          setCopiedClipId(entry.id);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left transition-colors cursor-pointer ${
+                          isCopied
+                            ? 'border-[#FF4D1C] bg-[#FF4D1C]/16'
+                            : skin === 'alabaster'
+                              ? 'border-[#0E1015]/12 bg-[#0E1015]/5 hover:border-[#FF4D1C]/50'
+                              : 'border-[#F4F2EC]/12 bg-[#F4F2EC]/5 hover:border-[#FF4D1C]/55'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isCopied ? (
+                            <Check
+                              className="h-3.5 w-3.5 shrink-0 text-[#FF4D1C]"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Clipboard
+                              className="h-3.5 w-3.5 shrink-0 text-[#FF4D1C]"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span
+                            className={`truncate font-mono-tabular text-[9.5px] ${activeSkin.textPrimary}`}
+                          >
+                            {entry.label}
+                          </span>
+                        </div>
                         <span
-                          key={i}
-                          ref={(el) => {
-                            eqBarsRef.current[i] = el;
-                          }}
-                          className="h-full w-[2.5px] origin-bottom rounded-full bg-[#FF4D1C]"
-                        />
-                      ))}
-                    </div>
-
-                    <button
-                      type="button"
-                      aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
-                      onClick={() => {
-                        claimManualControl();
-                        setIsPlaying((v) => !v);
-                      }}
-                      className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${activeSkin.controlBg}`}
-                    >
-                      {isPlaying ? (
-                        <Pause className="h-3 w-3" aria-hidden="true" />
-                      ) : (
-                        <Play
-                          className="h-3 w-3 translate-x-[0.5px]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  </div>
+                          className={`shrink-0 font-mono-tabular text-[8px] uppercase ${activeSkin.textMuted}`}
+                        >
+                          {isCopied ? 'COPIED' : entry.meta}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
-              {/* MODE 2: FOCUS TIMER */}
-              {mode === 'timer' && (
-                <div className="relative flex w-full items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FF4D1C]/18 text-[#FF4D1C] border border-[#FF4D1C]/40">
-                      <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+              {/* MODULE 3: OCR / SNIP */}
+              {mode === 'ocr' && (
+                <div className="flex w-full items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#FF4D1C]/45 bg-[#FF4D1C]/16 text-[#FF4D1C]">
+                      <ScanText className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <div className="leading-tight">
+                    <div className="min-w-0 leading-tight">
                       <p
-                        className={`font-mono-tabular text-[16px] font-semibold leading-none tracking-[0.06em] ${activeSkin.textPrimary}`}
+                        className={`truncate font-mono-tabular text-[10px] font-semibold tracking-[0.11em] uppercase ${activeSkin.textPrimary}`}
                       >
-                        {formatTimer(secondsLeft)}
+                        {ocrPinned ? 'PIN SNIP · TEXT COPIED' : 'LOCAL OCR · PIN SNIP'}
                       </p>
                       <p
-                        className={`mt-1 font-mono-tabular text-[8.5px] tracking-[0.14em] uppercase ${activeSkin.textMuted}`}
+                        className={`mt-1 truncate font-mono-tabular text-[9px] ${activeSkin.textMuted}`}
                       >
-                        {timerRunning ? 'DEEP FOCUS · LIVE' : 'SESSION PAUSED'}
+                        {ocrPinned
+                          ? 'Extracted 142 chars · 0 network calls'
+                          : 'Win32 region capture + Dropper + Ruler'}
                       </p>
                     </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      claimManualControl();
+                      setOcrPinned((v) => !v);
+                    }}
+                    className={`shrink-0 rounded-full px-3 py-1.5 font-mono-tabular text-[9px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
+                      ocrPinned
+                        ? 'bg-[#FF4D1C] text-[#F4F2EC]'
+                        : activeSkin.controlBg
+                    }`}
+                  >
+                    {ocrPinned ? 'PINNED' : 'SNIP'}
+                  </button>
+                </div>
+              )}
+
+              {/* MODULE 4: FOCUS */}
+              {mode === 'focus' && (
+                <div className="relative flex w-full items-center justify-between gap-3">
+                  <div className="leading-tight">
+                    <p
+                      className={`font-mono-tabular text-[16px] font-semibold leading-none tracking-[0.06em] ${activeSkin.textPrimary}`}
+                    >
+                      {formatTimer(secondsLeft)}
+                    </p>
+                    <p
+                      className={`mt-1 font-mono-tabular text-[8.5px] tracking-[0.14em] uppercase ${activeSkin.textMuted}`}
+                    >
+                      {timerRunning ? 'FOCUS SESSION' : 'PAUSED'}
+                    </p>
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -598,233 +579,115 @@ export default function NotchSandboxPreview({
                 </div>
               )}
 
-              {/* MODE 3: QUICK DROP */}
-              {mode === 'drop' && (
-                <button
-                  type="button"
-                  onMouseEnter={() => setDropHovered(true)}
-                  onMouseLeave={() => setDropHovered(false)}
-                  onClick={() => {
-                    claimManualControl();
-                    setDropConfirmed(true);
-                  }}
-                  className={`flex h-[74px] w-full items-center justify-between gap-3 rounded-2xl border border-dashed px-4 text-left transition-all duration-200 cursor-pointer ${
-                    dropConfirmed
-                      ? 'border-[#FF4D1C] bg-[#FF4D1C]/16'
-                      : dropHovered
-                        ? 'border-[#FF4D1C]/85 bg-[#FF4D1C]/10'
-                        : skin === 'alabaster'
-                          ? 'border-[#0E1015]/22 bg-[#0E1015]/5'
-                          : 'border-[#F4F2EC]/20 bg-[#F4F2EC]/4'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 ${
-                        dropConfirmed
-                          ? 'bg-[#FF4D1C] text-[#F4F2EC] scale-105'
-                          : dropHovered
-                            ? 'bg-[#FF4D1C]/22 text-[#FF4D1C] -translate-y-0.5'
-                            : 'bg-[#FF4D1C]/15 text-[#FF4D1C]'
-                      }`}
-                    >
-                      {dropConfirmed ? (
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Upload className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </span>
-
-                    <div className="min-w-0 leading-tight">
-                      <p
-                        className={`truncate font-mono-tabular text-[10.5px] font-semibold tracking-[0.12em] uppercase ${activeSkin.textPrimary}`}
-                      >
-                        {dropConfirmed
-                          ? 'PAYLOAD STAGED · AES-256'
-                          : dropHovered
-                            ? 'RELEASE TO SEND TO ANDROID'
-                            : 'QUICK DROP SHELF'}
-                      </p>
-                      <p
-                        className={`mt-1 truncate font-mono-tabular text-[9px] tracking-[0.08em] ${activeSkin.textMuted}`}
-                      >
-                        {dropConfirmed
-                          ? 'clipboard_sync.md · Ready'
-                          : 'Hover or click to test encrypted drop'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className="shrink-0 rounded-full bg-[#FF4D1C] px-2.5 py-0.5 font-mono-tabular text-[8.5px] font-semibold tracking-[0.12em] uppercase text-[#F4F2EC]">
-                    {dropConfirmed ? 'SYNCED' : 'LAN'}
-                  </span>
-                </button>
-              )}
-
-              {/* MODE 4: LIVE SKINS SWITCHER */}
+              {/* MODULE 5: SKINS */}
               {mode === 'skins' && (
-                <div className="flex w-full items-center justify-between gap-2.5">
-                  <Palette
-                    className="hidden sm:block h-4 w-4 shrink-0 text-[#FF4D1C]"
-                    aria-hidden="true"
-                  />
-                  <div className="flex flex-1 items-center justify-between gap-1.5">
-                    {SKIN_LIST.map((item) => {
-                      const isCurrent = item.id === skin;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          aria-pressed={isCurrent}
-                          onClick={() => {
-                            claimManualControl();
-                            setSkin(item.id);
-                          }}
-                          className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tabular text-[9.5px] font-semibold tracking-[0.08em] uppercase transition-all duration-200 cursor-pointer ${
-                            isCurrent
-                              ? 'border-[#FF4D1C] bg-[#FF4D1C] text-[#F4F2EC] shadow-[0_4px_14px_-2px_rgba(255,77,28,0.7)]'
-                              : skin === 'alabaster'
-                                ? 'border-[#0E1015]/14 bg-[#0E1015]/6 text-[#0E1015] hover:border-[#FF4D1C]/50'
-                                : 'border-[#F4F2EC]/16 bg-[#F4F2EC]/8 text-[#D8DDE8] hover:border-[#F4F2EC]/38'
-                          }`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-2 shrink-0 rounded-full border border-white/30"
-                            style={{ backgroundColor: item.swatch }}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex w-full items-center justify-between gap-1.5">
+                  {SKIN_LIST.map((item) => {
+                    const isCurrent = item.id === skin;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={isCurrent}
+                        onClick={() => {
+                          claimManualControl();
+                          setSkin(item.id);
+                        }}
+                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono-tabular text-[9.5px] font-semibold tracking-[0.08em] uppercase transition-all duration-200 cursor-pointer ${
+                          isCurrent
+                            ? 'border-[#FF4D1C] bg-[#FF4D1C] text-[#F4F2EC]'
+                            : skin === 'alabaster'
+                              ? 'border-[#0E1015]/14 bg-[#0E1015]/6 text-[#0E1015] hover:border-[#FF4D1C]/50'
+                              : 'border-[#F4F2EC]/16 bg-[#F4F2EC]/8 text-[#D8DDE8] hover:border-[#F4F2EC]/38'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 shrink-0 rounded-full border border-white/30"
+                          style={{ backgroundColor: item.swatch }}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Wide Architectural Desktop Workspace Surface + Floating Dock */}
+        {/* Quiet Desktop Center Preview: Radial Dock + Subtle Miniature Segmented Glass Taskbar */}
         <div
           aria-hidden="true"
-          className="mt-6 flex w-full max-w-[540px] flex-col items-center gap-4"
+          className="flex w-full max-w-[480px] flex-col items-center gap-6"
         >
-          <div className="grid w-full grid-cols-3 gap-3 opacity-80">
-            <div className="rounded-xl border border-[#F4F2EC]/9 bg-[#111520]/75 p-3 backdrop-blur-sm">
-              <div className="flex items-center justify-between">
-                <span className="h-1.5 w-10 rounded-full bg-[#F4F2EC]/28" />
-                <span className="font-mono-tabular text-[8px] text-[#7E869B]">
-                  ISLAND 01
-                </span>
-              </div>
-              <div className="mt-3 h-1 w-full rounded-full bg-[#F4F2EC]/12" />
-              <div className="mt-1.5 h-1 w-3/4 rounded-full bg-[#F4F2EC]/8" />
+          {/* Minimal Desktop Radial Utility Ring */}
+          <div className="flex items-center justify-center gap-6 opacity-75">
+            <div className="rounded-xl border border-white/8 bg-[#10141E]/75 px-3.5 py-2.5 font-mono-tabular text-[9px] text-[#94A3B8]">
+              <div className="text-[#F4F2EC] font-medium">DROPPER</div>
+              <div className="mt-1 text-[#FF4D1C]">#FF4D1C</div>
             </div>
-
-            <div className="rounded-xl border border-[#FF4D1C]/32 bg-[#141824]/85 p-3 backdrop-blur-sm">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C]" />
-                  <span className="h-1.5 w-12 rounded-full bg-[#F4F2EC]/40" />
-                </span>
-                <span className="font-mono-tabular text-[8px] text-[#FF4D1C]">
-                  {activeSkin.label.toUpperCase()}
-                </span>
-              </div>
-              <div className="mt-3 h-1 w-full rounded-full bg-[#FF4D1C]/30" />
-              <div className="mt-1.5 h-1 w-2/3 rounded-full bg-[#F4F2EC]/12" />
-            </div>
-
-            <div className="rounded-xl border border-[#F4F2EC]/9 bg-[#111520]/75 p-3 backdrop-blur-sm">
-              <div className="flex items-center justify-between">
-                <span className="h-1.5 w-11 rounded-full bg-[#F4F2EC]/28" />
-                <span className="font-mono-tabular text-[8px] text-[#7E869B]">
-                  ASTRO SSG
-                </span>
-              </div>
-              <div className="mt-3 h-1 w-5/6 rounded-full bg-[#F4F2EC]/12" />
-              <div className="mt-1.5 h-1 w-1/2 rounded-full bg-[#F4F2EC]/8" />
+            <div className="rounded-xl border border-white/8 bg-[#10141E]/75 px-3.5 py-2.5 font-mono-tabular text-[9px] text-[#94A3B8]">
+              <div className="text-[#F4F2EC] font-medium">RULER</div>
+              <div className="mt-1">344 × 92 px</div>
             </div>
           </div>
 
-          {/* Minimalist Floating Desktop Dock */}
-          <div className="flex items-center gap-2 rounded-full border border-[#F4F2EC]/12 bg-[#0D1018]/85 px-4 py-2 backdrop-blur-md">
-            {[0, 1, 2, 3, 4].map((dot) => (
-              <span
-                key={dot}
-                className={`h-2.5 rounded-full transition-all duration-300 ${
-                  dot === 2
-                    ? 'w-7 bg-[#FF4D1C]'
-                    : 'w-2.5 bg-[#F4F2EC]/22'
-                }`}
-              />
-            ))}
+          {/* Miniature Preview of the Segmented Floating Glass Taskbar */}
+          <div className="flex w-full items-center justify-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0E121B]/80 px-2.5 py-1.5 backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-[#FF4D1C]" />
+              <span className="h-1.5 w-6 rounded-full bg-white/25" />
+            </div>
+
+            <div className="flex items-center gap-2 rounded-full border border-white/14 bg-[#0E121B]/86 px-4 py-1.5 backdrop-blur-md">
+              {[0, 1, 2, 3, 4].map((slot) => (
+                <span
+                  key={slot}
+                  className={`h-2 rounded-full transition-all duration-300 ${
+                    slot === 2 ? 'w-6 bg-[#FF4D1C]' : 'w-2 bg-white/26'
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="hidden sm:flex items-center gap-2 rounded-full border border-white/12 bg-[#0E121B]/80 px-3 py-1.5 font-mono-tabular text-[9px] text-[#9AA2B5] backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+              <span>{clockLabel}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Bottom Interactive Mode & Skin Selector Bezel */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#F4F2EC]/10 bg-[#0E1118]/92 px-3.5 py-2.5 backdrop-blur-md">
-        <div
-          role="tablist"
-          aria-label="Notch sandbox interactive modes"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {PLAYABLE_MODES.map((item) => {
-            const selected = item.id === mode;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  claimManualControl();
-                  setMode(item.id);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono-tabular text-[10px] tracking-[0.11em] uppercase transition-all duration-200 cursor-pointer ${
-                  selected
-                    ? 'border-[#FF4D1C]/85 bg-[#FF4D1C]/20 text-[#F4F2EC] shadow-[0_0_16px_-4px_rgba(255,77,28,0.68)]'
-                    : 'border-[#F4F2EC]/12 bg-[#141822]/85 text-[#9AA0B0] hover:border-[#F4F2EC]/28 hover:text-[#F4F2EC]'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                    selected ? 'bg-[#FF4D1C]' : 'bg-[#F4F2EC]/25'
-                  }`}
-                />
-                <span className="hidden sm:inline">{item.label}</span>
-                <span className="sm:hidden">{item.shortLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Quick Live Skin Swatches */}
-        <div className="flex items-center gap-1.5">
-          {SKIN_LIST.map((s) => {
-            const active = s.id === skin;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                title={`Switch pill skin to ${s.label}`}
-                aria-label={`Switch pill skin to ${s.label}`}
-                aria-pressed={active}
-                onClick={() => {
-                  claimManualControl();
-                  setSkin(s.id);
-                }}
-                className={`h-5 w-5 rounded-full border transition-transform duration-200 cursor-pointer ${
-                  active
-                    ? 'scale-110 border-[#FF4D1C] ring-2 ring-[#FF4D1C]/40'
-                    : 'border-[#F4F2EC]/25 opacity-75 hover:opacity-100'
-                }`}
-                style={{ backgroundColor: s.swatch }}
-              />
-            );
-          })}
-        </div>
+      {/* Single Minimal Bottom-Left Segmented Module Switch (Matching Stage 01) */}
+      <div
+        role="tablist"
+        aria-label="Jugaad OS top-edge pill modules"
+        className="absolute bottom-4 left-4 right-4 sm:right-auto z-10 inline-flex flex-wrap items-center gap-0.5 rounded-full border border-white/12 bg-[#0B0E15]/84 p-1 backdrop-blur-md"
+      >
+        {PLAYABLE_MODES.map((item) => {
+          const selected = item.id === mode;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                claimManualControl();
+                setMode(item.id);
+              }}
+              className={`rounded-full px-2.5 py-1 font-mono-tabular text-[9.5px] sm:text-[10px] tracking-[0.11em] uppercase transition-colors duration-200 cursor-pointer ${
+                selected
+                  ? 'bg-[#FF4D1C] text-[#F4F2EC]'
+                  : 'text-[#8E96AA] hover:text-[#F4F2EC]'
+              }`}
+            >
+              <span className="hidden sm:inline">{item.label}</span>
+              <span className="sm:hidden">{item.shortLabel}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -484,7 +484,7 @@ export default function HeroSection() {
               {site.bio}
             </p>
             <p className="font-mono-tabular text-[11px] tracking-[0.08em] text-[var(--ink-muted)]">
-              {site.education} · CodeRush&apos;26 · {site.location}
+              {site.education} · Lead Architect, Jugaad OS · {site.location}
             </p>
           </div>
 

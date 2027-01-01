@@ -6,7 +6,7 @@ import Magnet from '@/components/Magnet';
 import { useSmoothScroll } from '@/components/SmoothScrollProvider';
 import { useTheme } from '@/components/ThemeProvider';
 import { navItems, projects, site } from '@/data/portfolio';
-import { ensureGsapRegistered, gsap, SplitText, useGSAP } from '@/lib/gsap';
+import { ensureGsapRegistered, gsap, SplitText } from '@/lib/gsap';
 
 interface NavbarProps {
   activeSection: string;
@@ -36,7 +36,7 @@ const SECTION_TINT: Record<string, { accent: string; glow: string; tag: string }
   '#products': {
     accent: '#FF4D1C',
     glow: 'radial-gradient(ellipse 64% 58% at 72% 48%, rgba(255, 77, 28, 0.18) 0%, transparent 72%)',
-    tag: 'PANORAMIC STAGES',
+    tag: 'PRODUCT SURFACES',
   },
   '#contact': {
     accent: '#FF6A3D',
@@ -44,6 +44,27 @@ const SECTION_TINT: Record<string, { accent: string; glow: string; tag: string }
     tag: 'DIRECT CHANNELS',
   },
 };
+
+function computeCircleOrigin(el: HTMLElement | null): {
+  x: number;
+  y: number;
+  maxR: number;
+} {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let x = vw - 56;
+  let y = 34;
+  if (el) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      x = rect.left + rect.width / 2;
+      y = rect.top + rect.height / 2;
+    }
+  }
+  const maxR =
+    Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 24;
+  return { x, y, maxR };
+}
 
 export default function Navbar({ activeSection }: NavbarProps) {
   const { scrollTo, pause, resume } = useSmoothScroll();
@@ -54,10 +75,17 @@ export default function Navbar({ activeSection }: NavbarProps) {
   const [copied, setCopied] = useState(false);
 
   const overlayRef = useRef<HTMLDivElement>(null);
-  const curtainLeftRef = useRef<HTMLDivElement>(null);
-  const curtainRightRef = useRef<HTMLDivElement>(null);
   const linksWrapRef = useRef<HTMLDivElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const splitInstancesRef = useRef<SplitText[]>([]);
+  const activeTlRef = useRef<gsap.core.Timeline | null>(null);
+  const radiusRef = useRef<number>(0);
+  const originRef = useRef<{ x: number; y: number; maxR: number }>({
+    x: 0,
+    y: 0,
+    maxR: 1600,
+  });
 
   // Live Lahore PKT clock (client-only to honor Next.js 16 Cache Components)
   useEffect(() => {
@@ -74,83 +102,171 @@ export default function Navbar({ activeSection }: NavbarProps) {
     return () => window.clearInterval(id);
   }, []);
 
-  // Lock body / Lenis scroll while curtain overlay is open + Escape key handler
-  useEffect(() => {
-    if (menuOpen) {
-      pause();
-      const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') setMenuOpen(false);
-      };
-      window.addEventListener('keydown', onKey);
-      return () => {
-        window.removeEventListener('keydown', onKey);
-        resume();
-      };
-    }
-    return undefined;
-  }, [menuOpen, pause, resume]);
+  const revertSplits = useCallback(() => {
+    splitInstancesRef.current.forEach((s) => s.revert());
+    splitInstancesRef.current = [];
+  }, []);
 
-  // Kinetic Split-Curtain Reveal + Oversized Display SplitText Stagger
-  useGSAP(
-    () => {
+  const closeMenu = useCallback(
+    (originEl?: HTMLElement | null, onCollapsed?: () => void) => {
       ensureGsapRegistered();
       const overlay = overlayRef.current;
-      const curtainL = curtainLeftRef.current;
-      const curtainR = curtainRightRef.current;
       const linksWrap = linksWrapRef.current;
-      if (!overlay || !linksWrap) return;
+      if (!overlay) {
+        setMenuOpen(false);
+        onCollapsed?.();
+        return;
+      }
+
+      activeTlRef.current?.kill();
+      activeTlRef.current = null;
 
       const prefersReduced = window.matchMedia(
         '(prefers-reduced-motion: reduce)'
       ).matches;
 
-      splitInstancesRef.current.forEach((s) => s.revert());
-      splitInstancesRef.current = [];
-
-      if (!menuOpen) {
-        gsap.set(overlay, { pointerEvents: 'none', autoAlpha: 0 });
-        return;
-      }
-
-      gsap.set(overlay, { pointerEvents: 'auto', autoAlpha: 1 });
-
       if (prefersReduced) {
-        gsap.set(overlay, { clipPath: 'inset(0% 0% 0% 0%)' });
-        if (curtainL) gsap.set(curtainL, { yPercent: 0 });
-        if (curtainR) gsap.set(curtainR, { yPercent: 0 });
+        revertSplits();
+        gsap.set(overlay, {
+          autoAlpha: 0,
+          pointerEvents: 'none',
+          clipPath: 'none',
+        });
+        radiusRef.current = 0;
+        setMenuOpen(false);
+        onCollapsed?.();
         return;
       }
 
-      const tl = gsap.timeline();
+      // Collapse smoothly back into the CLOSE button (or MENU button fallback)
+      const targetEl = originEl ?? closeBtnRef.current ?? menuBtnRef.current;
+      const { x, y, maxR } = computeCircleOrigin(targetEl);
+      originRef.current = { x, y, maxR };
 
-      // Split-curtain dual editorial shutter reveal (left drops down, right rises up)
-      tl.fromTo(
-        overlay,
-        { clipPath: 'inset(0% 0% 100% 0%)' },
-        {
-          clipPath: 'inset(0% 0% 0% 0%)',
-          duration: 0.32,
-          ease: 'power4.out',
-        },
-        0
+      const startR = radiusRef.current > 1 ? radiusRef.current : maxR;
+      const proxy = { r: startR };
+
+      const linkRows = linksWrap
+        ? Array.from(linksWrap.querySelectorAll<HTMLElement>('[data-nav-row]'))
+        : [];
+      const metaEls = Array.from(
+        overlay.querySelectorAll<HTMLElement>('[data-nav-meta]')
       );
 
-      if (curtainL && curtainR) {
-        tl.fromTo(
-          curtainL,
-          { yPercent: -100 },
-          { yPercent: 0, duration: 0.34, ease: 'power3.out' },
+      overlay.style.pointerEvents = 'none';
+
+      const tl = gsap.timeline({
+        onComplete: () => {
+          activeTlRef.current = null;
+          radiusRef.current = 0;
+          revertSplits();
+          gsap.set(overlay, { autoAlpha: 0, pointerEvents: 'none' });
+          gsap.set(linkRows, { clearProps: 'opacity,transform' });
+          gsap.set(metaEls, { clearProps: 'opacity,transform' });
+          setMenuOpen(false);
+          onCollapsed?.();
+        },
+      });
+
+      activeTlRef.current = tl;
+
+      if (linkRows.length) {
+        tl.to(
+          linkRows,
+          {
+            y: 12,
+            opacity: 0,
+            duration: 0.18,
+            stagger: { each: 0.02, from: 'end' },
+            ease: 'power2.in',
+          },
           0
-        ).fromTo(
-          curtainR,
-          { yPercent: 100 },
-          { yPercent: 0, duration: 0.34, ease: 'power3.out' },
-          0.02
         );
       }
 
-      const labelEls =
-        linksWrap.querySelectorAll<HTMLElement>('[data-nav-label]');
+      if (metaEls.length) {
+        tl.to(
+          metaEls,
+          {
+            y: 8,
+            opacity: 0,
+            duration: 0.16,
+            ease: 'power2.in',
+          },
+          0
+        );
+      }
+
+      tl.to(
+        proxy,
+        {
+          r: 0,
+          duration: 0.56,
+          ease: 'power4.inOut',
+          onUpdate: () => {
+            radiusRef.current = proxy.r;
+            overlay.style.clipPath = `circle(${proxy.r.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
+          },
+        },
+        0.04
+      );
+    },
+    [revertSplits]
+  );
+
+  const openMenu = useCallback(
+    (originEl?: HTMLElement | null) => {
+      ensureGsapRegistered();
+      const overlay = overlayRef.current;
+      const linksWrap = linksWrapRef.current;
+      if (!overlay) return;
+
+      activeTlRef.current?.kill();
+      activeTlRef.current = null;
+      revertSplits();
+
+      setHoveredHref(`#${activeSection}`);
+      setMenuOpen(true);
+
+      const prefersReduced = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+
+      const linkRows = linksWrap
+        ? Array.from(linksWrap.querySelectorAll<HTMLElement>('[data-nav-row]'))
+        : [];
+      const metaEls = Array.from(
+        overlay.querySelectorAll<HTMLElement>('[data-nav-meta]')
+      );
+
+      if (prefersReduced) {
+        gsap.set(overlay, {
+          autoAlpha: 1,
+          pointerEvents: 'auto',
+          clipPath: 'none',
+        });
+        gsap.set(linkRows, { opacity: 1, y: 0 });
+        gsap.set(metaEls, { opacity: 1, y: 0 });
+        return;
+      }
+
+      const targetEl = originEl ?? menuBtnRef.current;
+      const { x, y, maxR } = computeCircleOrigin(targetEl);
+      originRef.current = { x, y, maxR };
+
+      const startR = radiusRef.current > 0 ? radiusRef.current : 0;
+      const proxy = { r: startR };
+
+      gsap.set(overlay, {
+        autoAlpha: 1,
+        pointerEvents: 'auto',
+        clipPath: `circle(${startR.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+      });
+      gsap.set(linkRows, { opacity: 1, y: 0 });
+
+      const labelEls = linksWrap
+        ? Array.from(linksWrap.querySelectorAll<HTMLElement>('[data-nav-label]'))
+        : [];
       const allChars: HTMLElement[] = [];
       labelEls.forEach((el) => {
         const split = SplitText.create(el, {
@@ -162,58 +278,109 @@ export default function Navbar({ activeSection }: NavbarProps) {
         allChars.push(...(split.chars as HTMLElement[]));
       });
 
+      const tl = gsap.timeline({
+        onComplete: () => {
+          activeTlRef.current = null;
+          radiusRef.current = maxR;
+          overlay.style.clipPath = `circle(${maxR.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
+        },
+      });
+      activeTlRef.current = tl;
+
+      // Radial circle expansion directly from the MENU button center (0.62s, power4.inOut)
+      tl.to(
+        proxy,
+        {
+          r: maxR,
+          duration: 0.62,
+          ease: 'power4.inOut',
+          onUpdate: () => {
+            radiusRef.current = proxy.r;
+            overlay.style.clipPath = `circle(${proxy.r.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
+          },
+        },
+        0
+      );
+
+      // Stagger oversized editorial links in after a crisp 0.18s expansion lead
       if (allChars.length) {
-        tl.from(
+        tl.fromTo(
           allChars,
+          { yPercent: 108 },
           {
-            yPercent: 108,
-            duration: 0.3,
-            stagger: { amount: 0.16 },
+            yPercent: 0,
+            duration: 0.38,
+            stagger: { amount: 0.18 },
             ease: 'power3.out',
           },
-          0.1
+          0.18
         );
       }
 
-      tl.fromTo(
-        overlay.querySelectorAll('[data-nav-meta]'),
-        { y: 14, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.28,
-          stagger: 0.045,
-          ease: 'power2.out',
-        },
-        0.14
-      );
-
-      return () => {
-        splitInstancesRef.current.forEach((s) => s.revert());
-        splitInstancesRef.current = [];
-      };
+      if (metaEls.length) {
+        tl.fromTo(
+          metaEls,
+          { y: 14, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.34,
+            stagger: 0.045,
+            ease: 'power2.out',
+          },
+          0.2
+        );
+      }
     },
-    { dependencies: [menuOpen], scope: overlayRef }
+    [activeSection, revertSplits]
   );
 
-  const handleOpenToggle = useCallback(() => {
-    setMenuOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        setHoveredHref(`#${activeSection}`);
+  // Lock body / Lenis scroll while overlay is open + Escape key handler
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    pause();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeMenu(closeBtnRef.current ?? menuBtnRef.current);
       }
-      return next;
-    });
-  }, [activeSection]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      resume();
+    };
+  }, [menuOpen, pause, resume, closeMenu]);
+
+  // Clean up any active timeline/splits on unmount
+  useEffect(() => {
+    return () => {
+      activeTlRef.current?.kill();
+      revertSplits();
+    };
+  }, [revertSplits]);
+
+  const handleOpenToggle = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (menuOpen) {
+        closeMenu(e.currentTarget);
+      } else {
+        openMenu(e.currentTarget);
+      }
+    },
+    [menuOpen, openMenu, closeMenu]
+  );
 
   const handleNavigate = useCallback(
     (href: string) => {
-      setMenuOpen(false);
-      window.setTimeout(() => {
+      closeMenu(closeBtnRef.current ?? menuBtnRef.current, () => {
         scrollTo(href, 0);
-      }, 70);
+      });
     },
-    [scrollTo]
+    [closeMenu, scrollTo]
   );
 
   const handleCopyEmail = useCallback(async () => {
@@ -301,6 +468,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
 
             <Magnet padding={28} magnetStrength={3.5} maxOffset={9}>
               <button
+                ref={menuBtnRef}
                 type="button"
                 onClick={handleOpenToggle}
                 aria-expanded={menuOpen}
@@ -320,31 +488,17 @@ export default function Navbar({ activeSection }: NavbarProps) {
         </div>
       </header>
 
-      {/* Kinetic Full-Screen Split-Curtain Editorial Menu */}
+      {/* Radial-Origin Full-Screen Editorial Menu (expands directly out of MENU button) */}
       <div
         id="site-nav-overlay"
         ref={overlayRef}
         role="dialog"
         aria-modal="true"
+        aria-hidden={!menuOpen}
         aria-label="Site navigation"
         data-theme-surface={theme}
-        className="fixed inset-0 z-[70] flex flex-col justify-between text-[var(--ink)] px-5 py-6 sm:px-10 sm:py-8 opacity-0 pointer-events-none overflow-y-auto"
+        className="fixed inset-0 z-[70] flex flex-col justify-between bg-[var(--surface)] text-[var(--ink)] px-5 py-6 sm:px-10 sm:py-8 opacity-0 pointer-events-none overflow-y-auto will-change-[clip-path]"
       >
-        {/* Split-Curtain Dual Backdrop Shutters */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 -z-20 grid grid-cols-2 overflow-hidden"
-        >
-          <div
-            ref={curtainLeftRef}
-            className="h-full w-full bg-[var(--surface)] border-r border-[var(--hairline-subtle)] will-change-transform"
-          />
-          <div
-            ref={curtainRightRef}
-            className="h-full w-full bg-[var(--surface)] will-change-transform"
-          />
-        </div>
-
         {/* Architectural Hairline Grid + Dynamic Per-Section Hover Accent Wash */}
         <div
           aria-hidden="true"
@@ -396,8 +550,9 @@ export default function Navbar({ activeSection }: NavbarProps) {
 
             <Magnet padding={24} magnetStrength={4} maxOffset={8}>
               <button
+                ref={closeBtnRef}
                 type="button"
-                onClick={() => setMenuOpen(false)}
+                onClick={(e) => closeMenu(e.currentTarget)}
                 data-cursor="CLOSE"
                 className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-4 py-1.5 font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink)] hover:border-[#FF4D1C] hover:bg-[#FF4D1C] hover:text-[#F4F2EC] transition-colors cursor-pointer"
               >
@@ -422,6 +577,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
                 <a
                   key={item.href}
                   href={item.href}
+                  data-nav-row
                   onMouseEnter={() => setHoveredHref(item.href)}
                   onFocus={() => setHoveredHref(item.href)}
                   onClick={(e) => {

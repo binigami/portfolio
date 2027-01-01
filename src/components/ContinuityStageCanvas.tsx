@@ -1,7 +1,7 @@
 'use client';
 
 /*
- * Panoramic 3D Continuity Stage for Section 05 / PRODUCT SURFACES (Stage 01: START-UP).
+ * Panoramic 3D Continuity Stage for Section 05 / PRODUCT SURFACES (Stage 01: JUGAAD OS).
  * Loads & normalizes laptop.glb + smartphone.glb over a dark glass CAD pedestal with
  * rotating telemetry rings, connects them via 3 curved 3D transport conduits (WI-FI LAN,
  * BT RFCOMM, USB ADB), and drives a 3-phase ScrollTrigger choreography + cursor orbit.
@@ -1506,54 +1506,26 @@ export default function ContinuityStageCanvas({
     };
   }, []);
 
-  const resolvedHud: HudMode = manualTier ?? scrollHudMode;
-  const hudStatusLine =
-    resolvedHud === 'sync'
-      ? 'ALL 03 TIERS SYNCHRONIZED · AES-256-GCM'
-      : TRANSPORTS.find((t) => t.id === resolvedHud)?.hudDetail ??
-        TRANSPORTS[0].hudDetail;
-
   return (
     <div
       ref={rootRef}
-      className={`relative flex h-full w-full flex-col overflow-hidden bg-[#0A0C12] select-none ${className}`}
+      className={`relative flex h-full w-full flex-col overflow-hidden bg-[#090B10] select-none ${className}`}
     >
-      {/* Subtle architectural grid + atmospheric stage wash */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-35"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(244,242,236,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(244,242,236,0.06) 1px, transparent 1px)',
-          backgroundSize: '36px 36px',
-        }}
-      />
+      {/* Subtle atmospheric stage wash */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 68% 58% at 52% 46%, rgba(255, 77, 28, 0.14) 0%, rgba(120, 155, 255, 0.06) 44%, rgba(10, 12, 18, 0.88) 100%)',
+            'radial-gradient(ellipse 68% 58% at 52% 46%, rgba(255, 77, 28, 0.13) 0%, rgba(120, 155, 255, 0.05) 44%, rgba(9, 11, 16, 0.92) 100%)',
         }}
       />
-
-      {/* Top HUD Telemetry Strip */}
-      <div className="pointer-events-none absolute inset-x-4 top-3.5 z-10 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#F4F2EC]/14 bg-[#0D1018]/84 px-3 py-1 font-mono-tabular text-[9.5px] tracking-[0.14em] uppercase text-[#CFD5E2] backdrop-blur-md">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D1C] animate-pulse" />
-          <span className="truncate">{hudStatusLine}</span>
-        </span>
-
-        <span className="hidden sm:inline-flex items-center rounded-full border border-[#F4F2EC]/10 bg-[#0D1018]/72 px-2.5 py-1 font-mono-tabular text-[9px] tracking-[0.14em] uppercase text-[#8A92A6] backdrop-blur-md">
-          {isDragging ? 'ORBITING STAGE' : 'DRAG TO ORBIT'}
-        </span>
-      </div>
 
       {/* Live Panoramic WebGL Canvas Mount */}
       <div
         ref={canvasHostRef}
         data-cursor={isDragging ? 'ORBIT' : 'DRAG'}
-        aria-label="Interactive panoramic 3D PC and Android continuity stage"
+        aria-label="Interactive 3D PC and Android continuity stage"
         className={`relative z-[2] flex-1 w-full touch-pan-y ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
@@ -1562,82 +1534,51 @@ export default function ContinuityStageCanvas({
       {!isLoaded && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[3] flex items-center justify-center bg-[#0A0C12]/70"
+          className="pointer-events-none absolute inset-0 z-[3] flex items-center justify-center bg-[#090B10]/70"
         >
-          <span className="font-mono-tabular text-[10px] tracking-[0.18em] uppercase text-[#9AA0B0]">
-            INITIALIZING 3D WORKSTATION…
+          <span className="font-mono-tabular text-[10px] tracking-[0.16em] uppercase text-[#8A92A6]">
+            LOADING 3D STAGE…
           </span>
         </div>
       )}
 
-      {/* Bottom Interactive Transport Selector & Live HUD Strip */}
+      {/* Single Minimal Bottom-Left Segmented Transport Switch */}
       <div
-        className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#F4F2EC]/10 bg-[#0E1118]/92 px-3.5 py-2.5 backdrop-blur-md"
+        role="tablist"
+        aria-label="Continuity transport tiers"
         onClick={(e) => e.stopPropagation()}
+        className="absolute bottom-4 left-4 z-10 inline-flex items-center rounded-full border border-white/12 bg-[#0B0E15]/82 p-1 backdrop-blur-md"
       >
-        <div
-          role="tablist"
-          aria-label="Continuity transport tiers"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {TRANSPORTS.map((tier) => {
-            const isHighlighted =
-              manualTier !== null
-                ? manualTier === tier.id
-                : scrollHudMode === 'sync' || scrollHudMode === tier.id;
-            const isIsolated = manualTier === tier.id;
+        {TRANSPORTS.map((tier) => {
+          const isHighlighted =
+            manualTier !== null
+              ? manualTier === tier.id
+              : scrollHudMode === 'sync' || scrollHudMode === tier.id;
+          const isIsolated = manualTier === tier.id;
 
-            return (
-              <button
-                key={tier.id}
-                type="button"
-                role="tab"
-                data-tier-chip
-                aria-selected={isHighlighted}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setManualTier((prev) => (prev === tier.id ? null : tier.id));
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono-tabular text-[10px] tracking-[0.12em] uppercase transition-all duration-200 cursor-pointer ${
-                  isIsolated
-                    ? 'border-[#FF4D1C] bg-[#FF4D1C] text-[#F4F2EC] shadow-[0_0_18px_-4px_rgba(255,77,28,0.8)]'
-                    : isHighlighted
-                      ? 'border-[#FF4D1C]/75 bg-[#FF4D1C]/18 text-[#F4F2EC] shadow-[0_0_14px_-4px_rgba(255,77,28,0.55)]'
-                      : 'border-[#F4F2EC]/12 bg-[#141822]/85 text-[#9AA0B0] hover:border-[#F4F2EC]/28 hover:text-[#F4F2EC]'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                    isIsolated
-                      ? 'bg-[#F4F2EC]'
-                      : isHighlighted
-                        ? 'bg-[#FF4D1C]'
-                        : 'bg-[#F4F2EC]/25'
-                  }`}
-                />
-                <span>{tier.label}</span>
-              </button>
-            );
-          })}
-
-          {manualTier !== null && (
+          return (
             <button
+              key={tier.id}
               type="button"
+              role="tab"
               data-tier-chip
+              aria-selected={isHighlighted}
               onClick={(e) => {
                 e.stopPropagation();
-                setManualTier(null);
+                setManualTier((prev) => (prev === tier.id ? null : tier.id));
               }}
-              className="rounded-full border border-[#F4F2EC]/16 px-2.5 py-1 font-mono-tabular text-[9.5px] tracking-[0.12em] uppercase text-[#B8BDCB] hover:border-[#F4F2EC]/35 hover:text-[#F4F2EC] transition-colors cursor-pointer"
+              className={`rounded-full px-3 py-1 font-mono-tabular text-[10px] tracking-[0.12em] uppercase transition-colors duration-200 cursor-pointer ${
+                isIsolated
+                  ? 'bg-[#FF4D1C] text-[#F4F2EC]'
+                  : isHighlighted
+                    ? 'bg-white/10 text-[#F4F2EC]'
+                    : 'text-[#8E96AA] hover:text-[#F4F2EC]'
+              }`}
             >
-              SYNC ALL
+              {tier.label}
             </button>
-          )}
-        </div>
-
-        <span className="hidden md:inline-block font-mono-tabular text-[9.5px] tracking-[0.14em] uppercase text-[#868FA4]">
-          {manualTier !== null ? 'MANUAL ISOLATION' : 'SCROLL CHOREOGRAPHED'}
-        </span>
+          );
+        })}
       </div>
     </div>
   );

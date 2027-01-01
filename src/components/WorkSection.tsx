@@ -9,14 +9,14 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from 'react';
-import Image from 'next/image';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { GitHubIcon } from '@/components/Icons';
 import Magnet from '@/components/Magnet';
 import OrbitalStonesCanvas, {
   PROJECT_STONE_COLOR,
   STONE_SPECS,
 } from '@/components/OrbitalStonesCanvas';
+import ProjectVisualPreview from '@/components/ProjectVisualPreview';
 import SpotlightCard from '@/components/SpotlightCard';
 import { useSmoothScroll } from '@/components/SmoothScrollProvider';
 import { useTheme } from '@/components/ThemeProvider';
@@ -24,7 +24,6 @@ import {
   type Project,
   type ProjectCategory,
   projects,
-  statusLabel,
 } from '@/data/portfolio';
 import {
   ensureGsapRegistered,
@@ -214,7 +213,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
   const projectCount = filteredProjects.length;
   const safeActiveIndex = Math.min(activeIndex, Math.max(0, projectCount - 1));
   const activeProject = filteredProjects[safeActiveIndex] ?? filteredProjects[0];
-  const activeProjectId = activeProject?.id ?? 'start-up';
+  const activeProjectId = activeProject?.id ?? 'jugaad-os';
   const activeAuraColor = PROJECT_STONE_COLOR[activeProjectId] ?? '#FF4D1C';
   const activeStone = STONE_BY_PROJECT[activeProjectId];
 
@@ -291,11 +290,11 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
       const stageW = stage.clientWidth || 1280;
       const isPortrait = stageW < 768;
       const cardW = isPortrait
-        ? Math.min(stageW * 0.88, 380)
-        : Math.min(stageW * 0.56, 740);
+        ? Math.min(stageW * 0.9, 392)
+        : Math.min(stageW * 0.64, 830);
       const ringRadiusX = isPortrait
         ? Math.max(stageW * 0.62, cardW * 0.72)
-        : Math.min(stageW * 0.5, cardW * 0.95);
+        : Math.min(stageW * 0.52, cardW * 0.9);
 
       // Blackout envelope: enters immediately on scroll into section (0.00 -> 0.07), lifts cleanly on exit (0.92 -> 1.00)
       const blackout = isStaticOverride
@@ -1034,7 +1033,7 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                       : `Focus ${project.title}`
                   }
                   data-cursor={cardCursor}
-                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-[380px] h-[min(56svh,420px)] md:w-[min(56vw,740px)] md:max-w-none md:h-[min(52vh,432px)] opacity-0 pointer-events-none will-change-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF4D1C]"
+                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[90vw] max-w-[392px] h-[min(58svh,440px)] md:w-[min(64vw,830px)] md:max-w-none md:h-[min(54vh,444px)] opacity-0 pointer-events-none will-change-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF4D1C]"
                   style={{ transformStyle: 'preserve-3d' }}
                 >
                   {/* Inner 3D cursor-tilt wrapper (isolated from orbital ScrollTrigger transforms) */}
@@ -1048,167 +1047,126 @@ export default function WorkSection({ onSelectProject }: WorkSectionProps) {
                     <SpotlightCard
                       theme={effectiveCardTheme}
                       spotlightColor={cardAura}
-                      intensity={isActive ? 0.16 : 0.05}
-                      borderGlow={isActive ? 0.9 : 0.24}
-                      spotlightSize={400}
+                      intensity={isActive ? 0.14 : 0.04}
+                      borderGlow={isActive ? 0.88 : 0.22}
+                      spotlightSize={420}
                       shape="circle"
-                      className={`group flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl transition-shadow duration-300 ${
+                      className={`group flex h-full w-full flex-col overflow-hidden rounded-2xl transition-shadow duration-300 ${
                         effectiveCardTheme === 'dark'
                           ? 'shadow-[0_38px_84px_-22px_rgba(0,0,0,0.95)]'
                           : 'shadow-[0_28px_64px_-24px_rgba(14,16,21,0.24)]'
                       }`}
                     >
-                      {/* Google Wallet / Editorial Pass Top Header Strip */}
-                      <div className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] bg-[var(--surface-elevated)]/92 px-5 py-3">
-                        <div className="flex items-center gap-3 font-mono-tabular text-[11px] tracking-[0.16em] uppercase">
-                          <span
-                            className="inline-flex items-center gap-2 font-semibold"
-                            style={{ color: cardAura }}
-                          >
-                            <span
-                              className="h-1.5 w-1.5 rounded-full"
-                              style={{ backgroundColor: cardAura }}
-                            />
-                            {project.index}
-                          </span>
-                          <span className="text-[var(--ink-muted)]">/</span>
-                          <span className="font-semibold text-[var(--ink)]">
-                            {project.title}
-                          </span>
-                          <span className="hidden lg:inline text-[var(--ink-muted)]">
-                            · {project.category}
-                          </span>
-                        </div>
+                      {/* Disciplined Swiss Studio Split: Left 5 Cols Editorial / Right 7 Cols Hairline Preview */}
+                      <div className="flex flex-1 flex-col justify-between gap-3 p-4 md:grid md:grid-cols-12 md:items-stretch md:gap-5 md:p-6 overflow-hidden">
+                        {/* Left 5 Cols: Eyebrow, Title, Subtitle, 2-Sentence Summary, 1-Line Monospace Stack, Clean CTA Row */}
+                        <div className="order-2 md:order-1 md:col-span-5 flex flex-col justify-between gap-3 min-w-0">
+                          <div className="space-y-1.5 md:space-y-2.5">
+                            {/* Crisp Eyebrow */}
+                            <div className="flex items-center justify-between gap-2 font-mono-tabular text-[10px] tracking-[0.16em] uppercase">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="h-1.5 w-1.5 rounded-full"
+                                  style={{ backgroundColor: cardAura }}
+                                />
+                                <span
+                                  className="font-semibold"
+                                  style={{ color: cardAura }}
+                                >
+                                  {project.index}
+                                </span>
+                                <span className="text-[var(--ink-muted)]">/</span>
+                                <span className="text-[var(--ink-secondary)]">
+                                  {project.category}
+                                </span>
+                              </span>
+                              <span className="text-[var(--ink-muted)]">
+                                {project.year}
+                              </span>
+                            </div>
 
-                        <div className="flex items-center gap-2.5 font-mono-tabular text-[10px] tracking-[0.14em] uppercase">
-                          <span className="rounded-full border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-0.5 text-[var(--ink-secondary)]">
-                            {statusLabel(project)}
-                          </span>
-                          <span className="text-[var(--ink-muted)]">
-                            {project.year}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Card Body: Portrait Stacked (<md) -> Editorial 12-Col Split (>=md) */}
-                      <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3 md:grid md:grid-cols-12 md:items-center md:gap-5 md:px-6 md:py-4 lg:px-7 overflow-hidden">
-                        {/* Left Details */}
-                        <div className="order-2 md:order-1 md:col-span-6 flex md:h-full flex-col justify-between gap-2 md:gap-3">
-                          <div className="space-y-1 md:space-y-2">
-                            <h3 className="font-display text-2xl sm:text-3xl lg:text-[2.55rem] uppercase leading-[0.93] text-[var(--ink)] transition-colors group-hover:text-[#FF4D1C]">
+                            <h3 className="font-display text-2xl sm:text-[2rem] lg:text-[2.45rem] uppercase leading-[0.92] text-[var(--ink)] transition-colors group-hover:text-[#FF4D1C]">
                               {project.title}
                             </h3>
-                            <p className="text-[11px] sm:text-xs lg:text-sm font-medium text-[var(--ink-muted)]">
+
+                            <p className="truncate text-[11px] sm:text-xs font-medium text-[var(--ink-muted)]">
                               {project.subtitle}
                             </p>
-                            <p className="pt-0.5 md:pt-1 text-[11px] sm:text-xs lg:text-[13px] leading-relaxed text-[var(--ink-secondary)] line-clamp-2 md:line-clamp-3">
+
+                            <p className="text-[11px] sm:text-xs leading-[1.55] text-[var(--ink-secondary)] line-clamp-3 md:line-clamp-5">
                               {project.summary}
                             </p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-                            {project.stack.slice(0, 4).map((tech) => (
-                              <span
-                                key={tech}
-                                className="rounded-md border border-[var(--hairline)] bg-[var(--chip-bg)] px-2 py-0.5 font-mono-tabular text-[9.5px] sm:text-[10px] text-[var(--ink-secondary)]"
+                          <div className="space-y-2.5 pt-1">
+                            {/* Single Clean Horizontal Monospace Stack Line */}
+                            <p className="truncate border-t border-[var(--hairline-subtle)] pt-2 font-mono-tabular text-[9.5px] sm:text-[10px] tracking-[0.06em] text-[var(--ink-muted)]">
+                              {project.stack.join(' · ')}
+                            </p>
+
+                            {/* Clean Aligned CTA Row */}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectProject(project);
+                                }}
+                                data-cursor="VIEW CASE ↗"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-invert)] px-3.5 py-1.5 font-mono-tabular text-[9.5px] font-semibold tracking-[0.12em] uppercase text-[var(--ink-invert)] transition-colors hover:bg-[#FF4D1C] hover:text-[#F4F2EC] cursor-pointer"
                               >
-                                {tech}
-                              </span>
-                            ))}
+                                <span>Case Study</span>
+                                <ArrowUpRight
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                              </button>
+
+                              {project.liveUrl ? (
+                                <a
+                                  href={project.liveUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  data-cursor="VISIT ↗"
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#FF4D1C]/60 bg-[#FF4D1C]/12 px-3 py-1.5 font-mono-tabular text-[9.5px] font-medium tracking-[0.12em] uppercase text-[#FF4D1C] transition-colors hover:bg-[#FF4D1C] hover:text-[#F4F2EC]"
+                                >
+                                  <span>Live Site</span>
+                                  <ArrowUpRight
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                </a>
+                              ) : null}
+
+                              {project.githubUrl ? (
+                                <a
+                                  href={project.githubUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  data-cursor="VISIT ↗"
+                                  aria-label={`${project.title} GitHub repository`}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 py-1.5 font-mono-tabular text-[9.5px] font-medium tracking-[0.12em] uppercase text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C]"
+                                >
+                                  <GitHubIcon className="h-3 w-3" />
+                                  <span>GitHub</span>
+                                  <ArrowUpRight
+                                    className="h-2.5 w-2.5"
+                                    aria-hidden="true"
+                                  />
+                                </a>
+                              ) : null}
+                            </div>
                           </div>
                         </div>
 
-                        {/* Right Interactive Schematic Viewport */}
-                        <div className="order-1 md:order-2 md:col-span-6 flex md:h-full flex-col justify-between gap-2 md:gap-3">
-                          {project.image ? (
-                            <div className="relative h-[126px] sm:h-[148px] md:h-auto md:aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--hairline)] bg-[#0C0E13]">
-                              <Image
-                                src={project.image}
-                                alt={`${project.title} architecture schematic`}
-                                fill
-                                sizes="(max-width: 768px) 84vw, (max-width: 1280px) 32vw, 380px"
-                                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
-                              />
-                              <div className="pointer-events-none absolute inset-0 flex items-end justify-between bg-gradient-to-t from-[#0A0B0E]/82 via-transparent to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                                <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[10px] tracking-[0.14em] uppercase text-[#F4F2EC]">
-                                  <Layers
-                                    className="h-3 w-3"
-                                    style={{ color: cardAura }}
-                                    aria-hidden="true"
-                                  />
-                                  <span>Schematic Brief</span>
-                                </span>
-                                <span
-                                  className="font-mono-tabular text-[10px] font-semibold tracking-[0.14em] uppercase"
-                                  style={{ color: cardAura }}
-                                >
-                                  Inspect ↗
-                                </span>
-                              </div>
-                            </div>
-                          ) : null}
-
-                          {project.metric ? (
-                            <div className="hidden md:flex items-center justify-between rounded-lg border border-[var(--hairline-subtle)] bg-[var(--surface-elevated)]/65 px-3 py-2">
-                              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                                {project.metric.label}
-                              </span>
-                              <span
-                                className="font-display text-xl leading-none"
-                                style={{ color: cardAura }}
-                              >
-                                {project.metric.value}
-                              </span>
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      {/* Card Footer Action Bar */}
-                      <div className="flex items-center justify-between gap-3 border-t border-[var(--hairline)] bg-[var(--surface-elevated)]/50 px-6 py-3 lg:px-7">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectProject(project);
-                          }}
-                          data-cursor="VIEW CASE ↗"
-                          className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-invert)] px-4 py-1.5 font-mono-tabular text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--ink-invert)] transition-colors hover:bg-[#FF4D1C] hover:text-[#F4F2EC] cursor-pointer"
-                        >
-                          <span>Case Study</span>
-                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-
-                        <div className="flex items-center gap-2">
-                          {project.liveUrl ? (
-                            <a
-                              href={project.liveUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              data-cursor="VISIT ↗"
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF4D1C] px-3.5 py-1.5 font-mono-tabular text-[10px] font-medium tracking-[0.14em] uppercase text-[#F4F2EC] transition-opacity hover:opacity-90"
-                            >
-                              <span>Live</span>
-                              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                            </a>
-                          ) : null}
-
-                          {project.githubUrl ? (
-                            <a
-                              href={project.githubUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              data-cursor="VISIT ↗"
-                              aria-label={`${project.title} GitHub repository`}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 py-1.5 font-mono-tabular text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--ink)] transition-colors hover:border-[#FF4D1C] hover:text-[#FF4D1C]"
-                            >
-                              <GitHubIcon className="h-3.5 w-3.5" />
-                              <span>GitHub</span>
-                              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                            </a>
-                          ) : null}
+                        {/* Right 7 Cols: Clean Hairline-Framed Visual Preview */}
+                        <div className="order-1 md:order-2 md:col-span-7 h-[176px] sm:h-[200px] md:h-full min-h-0">
+                          <ProjectVisualPreview
+                            project={project}
+                            variant="card"
+                          />
                         </div>
                       </div>
                     </SpotlightCard>

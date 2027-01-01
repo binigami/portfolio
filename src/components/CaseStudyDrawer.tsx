@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import Image from 'next/image';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Layers, X } from 'lucide-react';
 import { GitHubIcon } from '@/components/Icons';
 import Magnet from '@/components/Magnet';
+import ProjectVisualPreview, {
+  JugaadMediaFrame,
+} from '@/components/ProjectVisualPreview';
 import { useSmoothScroll } from '@/components/SmoothScrollProvider';
 import { useTheme } from '@/components/ThemeProvider';
 import { type Project, statusLabel } from '@/data/portfolio';
@@ -24,6 +26,10 @@ export default function CaseStudyDrawer({
   const rootRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const [gallerySelection, setGallerySelection] = useState<{
+    projectId: string;
+    index: number;
+  }>({ projectId: '', index: 0 });
 
   useEffect(() => {
     if (!project) return undefined;
@@ -89,6 +95,11 @@ export default function CaseStudyDrawer({
 
   if (!project) return null;
 
+  const gallery = project.gallery ?? [];
+  const galleryIndex =
+    gallerySelection.projectId === project.id ? gallerySelection.index : 0;
+  const activeMedia = gallery[galleryIndex] ?? gallery[0] ?? null;
+
   return (
     <div
       ref={rootRef}
@@ -110,7 +121,7 @@ export default function CaseStudyDrawer({
       <div
         ref={panelRef}
         data-lenis-prevent
-        className="relative z-10 flex max-h-[90svh] md:max-h-none w-full md:w-[min(92vw,680px)] flex-col overflow-y-auto rounded-t-3xl md:rounded-none md:border-l border-t md:border-t-0 border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl will-change-transform"
+        className="relative z-10 flex max-h-[90svh] md:max-h-none w-full md:w-[min(92vw,700px)] flex-col overflow-y-auto rounded-t-3xl md:rounded-none md:border-l border-t md:border-t-0 border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl will-change-transform"
       >
         {/* Mobile bottom-sheet drag indicator */}
         <div className="flex justify-center pt-3 md:hidden" aria-hidden="true">
@@ -120,7 +131,9 @@ export default function CaseStudyDrawer({
         {/* Sticky Drawer Header */}
         <div className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[var(--hairline)] bg-[var(--surface-glass)] px-6 py-4 backdrop-blur-md">
           <div className="flex items-center gap-3 font-mono-tabular text-[11px] tracking-[0.16em] uppercase">
-            <span className="text-[#FF4D1C]">{project.index}</span>
+            <span style={{ color: project.accentColor ?? '#FF4D1C' }}>
+              {project.index}
+            </span>
             <span className="opacity-35">/</span>
             <span className="text-[var(--ink-secondary)]">{project.category}</span>
             <span className="hidden sm:inline opacity-35">·</span>
@@ -143,8 +156,8 @@ export default function CaseStudyDrawer({
         </div>
 
         {/* Drawer Content */}
-        <div className="space-y-8 p-6 sm:p-8">
-          {/* Title & Verifiable Metric */}
+        <div className="space-y-7 p-6 sm:p-8">
+          {/* Title & Year */}
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1.5">
               <h2
@@ -160,7 +173,10 @@ export default function CaseStudyDrawer({
 
             {project.metric ? (
               <div className="rounded-xl border border-[var(--hairline)] bg-[var(--surface-card)] px-4 py-2.5 text-right">
-                <div className="font-display text-2xl leading-none text-[#FF4D1C]">
+                <div
+                  className="font-display text-2xl leading-none"
+                  style={{ color: project.accentColor ?? '#FF4D1C' }}
+                >
                   {project.metric.value}
                 </div>
                 <div className="mt-1 font-mono-tabular text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
@@ -170,30 +186,76 @@ export default function CaseStudyDrawer({
             ) : null}
           </div>
 
-          {/* Schematic / Architecture Preview */}
-          {project.image ? (
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[var(--hairline)] bg-[#101217]">
-              <Image
-                src={project.image}
-                alt={`${project.title} architecture diagram`}
-                fill
-                sizes="(max-width: 768px) 92vw, 640px"
-                className="object-cover"
-              />
+          {/* Real Build Screenshot Gallery (Jugaad OS) OR Interactive System Telemetry Preview */}
+          {activeMedia ? (
+            <div className="space-y-3">
+              <div className="aspect-[16/10] w-full">
+                <JugaadMediaFrame
+                  key={activeMedia.src}
+                  src={activeMedia.src}
+                  alt={`${project.title} — ${activeMedia.label}`}
+                  kind={activeMedia.kind}
+                  badge={activeMedia.label}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Running Windows build captures"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {gallery.map((item, idx) => {
+                    const selected = idx === galleryIndex;
+                    return (
+                      <button
+                        key={item.src}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() =>
+                          setGallerySelection({
+                            projectId: project.id,
+                            index: idx,
+                          })
+                        }
+                        className={`rounded-full border px-3 py-1 font-mono-tabular text-[10px] tracking-[0.12em] uppercase transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[#FF4D1C] bg-[#FF4D1C]/14 text-[#FF4D1C]'
+                            : 'border-[var(--hairline)] bg-[var(--surface-card)] text-[var(--ink-muted)] hover:border-[var(--hairline-strong)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="font-mono-tabular text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)]">
+                  0{galleryIndex + 1} / 0{gallery.length}
+                </span>
+              </div>
+
+              <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+                {activeMedia.caption}
+              </p>
             </div>
-          ) : null}
+          ) : (
+            <div className="aspect-[16/10] w-full">
+              <ProjectVisualPreview project={project} variant="drawer" />
+            </div>
+          )}
 
           {/* Summary */}
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
-              OVERVIEW
+              SYSTEM BRIEF
             </div>
             <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">
               {project.summary}
             </p>
           </div>
 
-          {/* Architecture Highlights (or Coming Soon Brief for in-development placeholder) */}
+          {/* Architecture Highlights */}
           <div className="space-y-3">
             <div className="flex items-center gap-2 font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
               <Layers
@@ -201,56 +263,37 @@ export default function CaseStudyDrawer({
                 style={{ color: project.accentColor ?? '#FF4D1C' }}
                 aria-hidden="true"
               />
-              <span>ARCHITECTURE HIGHLIGHTS</span>
+              <span>ARCHITECTURE &amp; ENGINEERING NOTES</span>
             </div>
-            {project.status === 'Coming Soon' ||
-            project.architectureHighlights.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-card)] p-5 space-y-2">
-                <div className="inline-flex items-center gap-2 font-mono-tabular text-[11px] font-semibold tracking-[0.15em] uppercase text-[#EF4444]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
-                  <span>Architecture Brief Coming Soon</span>
-                </div>
-                <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  This slot is reserved for the next shipped local-first build.
-                  Full system topology, transport contracts, and repository links
-                  will be published here once active prototyping wraps.
-                </p>
-              </div>
-            ) : (
-              <ul className="space-y-2.5">
-                {project.architectureHighlights.map((highlight, idx) => (
-                  <li
-                    key={highlight}
-                    className="flex items-start gap-3 rounded-xl border border-[var(--hairline-subtle)] bg-[var(--surface-card)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)]"
-                  >
-                    <span className="font-mono-tabular text-[11px] text-[#FF4D1C] pt-0.5 shrink-0">
-                      0{idx + 1}
-                    </span>
-                    <span>{highlight}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {/* Tech Stack */}
-          <div className="space-y-3">
-            <div className="font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
-              STACK &amp; PRIMITIVES
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {project.stack.map((tech) => (
-                <span
-                  key={tech}
-                  className="rounded-full border border-[var(--hairline)] bg-[var(--surface-card)] px-3 py-1 font-mono-tabular text-[11px] text-[var(--ink)]"
+            <ul className="space-y-2.5">
+              {project.architectureHighlights.map((highlight, idx) => (
+                <li
+                  key={highlight}
+                  className="flex items-start gap-3 rounded-xl border border-[var(--hairline-subtle)] bg-[var(--surface-card)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)]"
                 >
-                  {tech}
-                </span>
+                  <span
+                    className="font-mono-tabular text-[11px] pt-0.5 shrink-0"
+                    style={{ color: project.accentColor ?? '#FF4D1C' }}
+                  >
+                    0{idx + 1}
+                  </span>
+                  <span>{highlight}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
-          {/* Verified External Links — never render "pending" for missing URLs */}
+          {/* Single-Line Monospace Tech Stack */}
+          <div className="space-y-2">
+            <div className="font-mono-tabular text-[11px] tracking-[0.16em] uppercase text-[var(--ink-muted)]">
+              STACK &amp; PROTOCOLS
+            </div>
+            <p className="font-mono-tabular text-xs tracking-[0.06em] text-[var(--ink)]">
+              {project.stack.join(' · ')}
+            </p>
+          </div>
+
+          {/* Verified External Links — omitted cleanly when undefined */}
           {project.liveUrl || project.githubUrl ? (
             <div className="flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] pt-6">
               {project.liveUrl ? (
@@ -262,7 +305,7 @@ export default function CaseStudyDrawer({
                     data-cursor="OPEN ↗"
                     className="inline-flex items-center gap-2 rounded-full bg-[#FF4D1C] px-5 py-2.5 text-xs font-semibold tracking-[0.1em] uppercase text-[#F4F2EC] transition-colors hover:bg-[#e54215]"
                   >
-                    <span>Visit Live Site</span>
+                    <span>Live Site</span>
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </Magnet>
@@ -278,7 +321,7 @@ export default function CaseStudyDrawer({
                     className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-invert)] px-5 py-2.5 text-xs font-semibold tracking-[0.1em] uppercase text-[var(--ink-invert)] transition-colors hover:border-[#FF4D1C] hover:bg-[#FF4D1C] hover:text-[#F4F2EC]"
                   >
                     <GitHubIcon className="h-3.5 w-3.5" />
-                    <span>View Repository</span>
+                    <span>GitHub</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </Magnet>
